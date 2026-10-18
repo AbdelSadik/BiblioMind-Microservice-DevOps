@@ -21,13 +21,13 @@ Le projet est réalisé dans le cadre du module **JEE et Architecture Microservi
 
 Le diagramme présente les classes de chaque service métier. Les interactions entre services sont représentées par des flèches de dépendance en pointillés.
 
-![Diagramme de classes](docs/images/diag-class.png)
+![Diagramme de classes](/docs/images/diag-class.png)
 
 ## 3. Architecture du système
 
 Le schéma ci-dessous indique les applications du système avec leurs noms et leurs ports.
 
-![Architecture du système](docs/images/architecture.png)
+![Architecture du système](/docs/images/architecture.png)
 
 ### Applications et ports
 

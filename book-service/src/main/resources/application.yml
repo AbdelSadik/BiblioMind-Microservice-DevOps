@@ -4,8 +4,8 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/bibliomind
     driver-class-name: org.postgresql.Driver
-    username: ${DB_USERNAME:your_username}
-    password: ${DB_PASSWORD:your_password}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:Elkihel0119#}
   jpa:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
     hibernate:

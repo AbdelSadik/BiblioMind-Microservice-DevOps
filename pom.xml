@@ -20,6 +20,7 @@
     <module>loan-service</module>
     <module>review-service</module>
     <module>category-service</module>
+    <module>eureka-server</module>
     <!--        <module>category-service</module>-->
     <!--        <module>category-service</module>-->
     <!--        <module>category-service</module>-->

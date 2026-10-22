@@ -13,7 +13,12 @@
     <version>0.0.1-SNAPSHOT</version>
     <name>biblio-mind</name>
     <description>biblio-mind</description>
-    <url/>
+    <packaging>pom</packaging>
+
+    <modules>
+        <module>category-service</module>
+    </modules>
+
     <licenses>
         <license/>
     </licenses>

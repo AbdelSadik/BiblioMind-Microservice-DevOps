@@ -19,6 +19,7 @@
 <!--        <module>category-service</module>-->
 <!--        <module>category-service</module>-->
 <!--        <module>category-service</module>-->
+        <module>loan-service</module>
 <!--        <module>category-service</module>-->
     </modules>
     <url/>

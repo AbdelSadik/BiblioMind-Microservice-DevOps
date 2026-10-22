@@ -16,10 +16,11 @@
     <packaging>pom</packaging>
 
     <modules>
-        <!--        <module>category-service</module>-->
+                <module>book-service</module>
                 <module>loan-service</module>
                 <module>review-service</module>
-        <!--        <module>category-service</module>-->
+        <!--        <module>eureka-server</module>-->
+        <!--        <module>api-gateway</module>-->
     </modules>
     <url/>
     <licenses>

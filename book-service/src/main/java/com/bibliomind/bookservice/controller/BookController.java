@@ -3,6 +3,11 @@ package com.bibliomind.bookservice.controller;
 import com.bibliomind.bookservice.dto.BookRequest;
 import com.bibliomind.bookservice.dto.BookResponse;
 import com.bibliomind.bookservice.service.BookService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -12,6 +17,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/books")
+@Tag(name = "Books", description = "Book management APIs")
 public class BookController {
 
     private final BookService bookService;
@@ -21,62 +27,96 @@ public class BookController {
     }
 
     @PostMapping
+    @Operation(summary = "Create a new book", description = "Add a new book to the library")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "201", description = "Book created successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid input")
+    })
     public ResponseEntity<BookResponse> addBook(@Valid @RequestBody BookRequest bookRequest) {
         BookResponse bookResponse = bookService.addBook(bookRequest);
         return new ResponseEntity<>(bookResponse, HttpStatus.CREATED);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<BookResponse> getBookById(@PathVariable Long id) {
+    @Operation(summary = "Get book by ID", description = "Retrieve a book by its ID")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Book found"),
+        @ApiResponse(responseCode = "404", description = "Book not found")
+    })
+    public ResponseEntity<BookResponse> getBookById(@Parameter(description = "Book ID") @PathVariable Long id) {
         return bookService.getBookById(id)
                 .map(bookResponse -> new ResponseEntity<>(bookResponse, HttpStatus.OK))
                 .orElse(new ResponseEntity<>(HttpStatus.NOT_FOUND));
     }
 
     @GetMapping
+    @Operation(summary = "Get all books", description = "Retrieve all books in the library")
+    @ApiResponse(responseCode = "200", description = "List of books retrieved successfully")
     public ResponseEntity<List<BookResponse>> getAllBooks() {
         List<BookResponse> books = bookService.getAllBooks();
         return new ResponseEntity<>(books, HttpStatus.OK);
     }
 
     @GetMapping("/search/title")
-    public ResponseEntity<List<BookResponse>> searchByTitle(@RequestParam String title) {
+    @Operation(summary = "Search books by title", description = "Search for books by title (case-insensitive)")
+    @ApiResponse(responseCode = "200", description = "Search results retrieved successfully")
+    public ResponseEntity<List<BookResponse>> searchByTitle(@Parameter(description = "Title to search for") @RequestParam String title) {
         List<BookResponse> books = bookService.searchByTitle(title);
         return new ResponseEntity<>(books, HttpStatus.OK);
     }
 
     @GetMapping("/search/author")
-    public ResponseEntity<List<BookResponse>> searchByAuthor(@RequestParam String author) {
+    @Operation(summary = "Search books by author", description = "Search for books by author (case-insensitive)")
+    @ApiResponse(responseCode = "200", description = "Search results retrieved successfully")
+    public ResponseEntity<List<BookResponse>> searchByAuthor(@Parameter(description = "Author to search for") @RequestParam String author) {
         List<BookResponse> books = bookService.searchByAuthor(author);
         return new ResponseEntity<>(books, HttpStatus.OK);
     }
 
     @GetMapping("/search")
+    @Operation(summary = "Search books by title or author", description = "Search for books by title or author (case-insensitive)")
+    @ApiResponse(responseCode = "200", description = "Search results retrieved successfully")
     public ResponseEntity<List<BookResponse>> searchByTitleOrAuthor(
-            @RequestParam(required = false) String title,
-            @RequestParam(required = false) String author) {
+            @Parameter(description = "Title to search for") @RequestParam(required = false) String title,
+            @Parameter(description = "Author to search for") @RequestParam(required = false) String author) {
         List<BookResponse> books = bookService.searchByTitleOrAuthor(title, author);
         return new ResponseEntity<>(books, HttpStatus.OK);
     }
 
     @PutMapping("/{id}")
+    @Operation(summary = "Update a book", description = "Update an existing book's information")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Book updated successfully"),
+        @ApiResponse(responseCode = "404", description = "Book not found"),
+        @ApiResponse(responseCode = "400", description = "Invalid input")
+    })
     public ResponseEntity<BookResponse> updateBook(
-            @PathVariable Long id,
+            @Parameter(description = "Book ID") @PathVariable Long id,
             @Valid @RequestBody BookRequest bookRequest) {
         BookResponse bookResponse = bookService.updateBook(id, bookRequest);
         return new ResponseEntity<>(bookResponse, HttpStatus.OK);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteBook(@PathVariable Long id) {
+    @Operation(summary = "Delete a book", description = "Delete a book by its ID")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "204", description = "Book deleted successfully"),
+        @ApiResponse(responseCode = "404", description = "Book not found")
+    })
+    public ResponseEntity<Void> deleteBook(@Parameter(description = "Book ID") @PathVariable Long id) {
         bookService.deleteBook(id);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
     @PatchMapping("/{id}/stock")
+    @Operation(summary = "Update book stock", description = "Update the stock quantity of a book")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Stock updated successfully"),
+        @ApiResponse(responseCode = "404", description = "Book not found")
+    })
     public ResponseEntity<BookResponse> updateStock(
-            @PathVariable Long id,
-            @RequestParam Integer quantity) {
+            @Parameter(description = "Book ID") @PathVariable Long id,
+            @Parameter(description = "New stock quantity") @RequestParam Integer quantity) {
         BookResponse bookResponse = bookService.updateStock(id, quantity);
         return new ResponseEntity<>(bookResponse, HttpStatus.OK);
     }

@@ -16,11 +16,10 @@
     <packaging>pom</packaging>
 
     <modules>
-<!--        <module>category-service</module>-->
-<!--        <module>category-service</module>-->
-<!--        <module>category-service</module>-->
-        <module>loan-service</module>
-<!--        <module>category-service</module>-->
+        <!--        <module>category-service</module>-->
+                <module>loan-service</module>
+                <module>review-service</module>
+        <!--        <module>category-service</module>-->
     </modules>
     <url/>
     <licenses>

@@ -3,6 +3,7 @@ package com.bibliomind.category.controller;
 import com.bibliomind.category.dto.CategoryRequest;
 import com.bibliomind.category.dto.CategoryResponse;
 import com.bibliomind.category.service.CategoryService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +19,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
+
+
+
+
 @RequestMapping("/categories")
 public class CategoryController {
 
@@ -26,6 +31,14 @@ public class CategoryController {
     public CategoryController(CategoryService categoryService) {
         this.categoryService = categoryService;
     }
+
+    @GetMapping("/lb-test")
+    public String testLoadBalancer(
+            HttpServletRequest request) {
+        return "Instance répondante : port "
+                + request.getLocalPort();
+    }
+
 
     @GetMapping
     public ResponseEntity<List<CategoryResponse>> getAllCategories() {

@@ -1,46 +1,72 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+
     <modelVersion>4.0.0</modelVersion>
+
+    <!-- Parent Spring Boot -->
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
         <version>4.1.1</version>
-        <relativePath/> <!-- lookup parent from repository -->
+        <relativePath/>
     </parent>
+
+    <!-- Identité du projet parent -->
     <groupId>com.bibliomind</groupId>
     <artifactId>biblio-mind</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>biblio-mind</name>
-    <description>biblio-mind</description>
     <packaging>pom</packaging>
 
+    <name>biblio-mind</name>
+    <description>BiblioMind - Application de gestion de bibliothèque
+        basée sur une architecture microservices</description>
+
+    <!-- Modules du projet -->
     <modules>
-<!--        <module>category-service</module>-->
-<!--        <module>category-service</module>-->
-<!--        <module>category-service</module>-->
-<!--        <module>category-service</module>-->
+        <module>book-service</module>
+        <module>loan-service</module>
+        <module>review-service</module>
+        <module>category-service</module>
+        <module>eureka-server</module>
+        <module>api-gateway</module>
     </modules>
-    <url/>
-    <licenses>
-        <license/>
-    </licenses>
-    <developers>
-        <developer/>
-    </developers>
-    <scm>
-        <connection/>
-        <developerConnection/>
-        <tag/>
-        <url/>
-    </scm>
+
+    <!-- Versions centralisées -->
     <properties>
         <java.version>25</java.version>
+        <maven.compiler.release>25</maven.compiler.release>
+        <spring-cloud.version>2025.1.3</spring-cloud.version>
     </properties>
+
+    <!-- Gestion centralisée des versions Spring Cloud -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <!-- Dépendances communes héritées par les modules -->
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
         <dependency>
@@ -50,6 +76,7 @@
         </dependency>
     </dependencies>
 
+    <!-- Configuration commune -->
     <build>
         <plugins>
             <plugin>

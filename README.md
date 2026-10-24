@@ -31,39 +31,42 @@ Le schéma ci-dessous indique les applications du système avec leurs noms et le
 
 ### Applications et ports
 
-| Application | Type | Port | Jalon |
-|---|---|---|---|
-| `eureka-server` | Infrastructure | 8761 | 2 |
-| `api-gateway` | Infrastructure | 8080 | 2 |
-| `config-server` | Infrastructure | 8888 | À venir |
-| `book-service` | Service métier | 8081 | 1 |
-| `user-service` | Service métier | 8082 | 1 |
-| `loan-service` | Service métier | 8083 | 1 |
-| `category-service` | Service métier | 8084 | 1 |
-| `review-service` | Service métier | 8085 | 1 |
-| `sentiment-service` | Service métier (IA) | 8086 | À venir |
-| `ai-assistant-service` | Service métier (IA) | 8087 | À venir |
-| `notification-service` | Service métier | 8088 | À venir |
-| `stats-service` | Service métier | 8089 | À venir |
-| `payment-service` | Service métier | 8090 | À venir |
+Cliquez sur le nom d'une application pour accéder à sa documentation.
+
+| Application | Type | Port | Jalon | Statut |
+|---|---|---|---|---|
+| [`eureka-server`](/eureka-server/README.md) | Infrastructure | 8761 | 2 | Terminé |
+| [`api-gateway`](/api-gateway/README.md) | Infrastructure | 8080 | 2 | En cours |
+| `config-server` | Infrastructure | 8888 | À venir | À venir |
+| [`book-service`](/book-service/README.md) | Service métier | 8081 | 1 | Terminé |
+| `user-service` | Service métier | 8082 | Reporté | Reporté |
+| [`loan-service`](/loan-service/README.md) | Service métier | 8083 | 1 | Terminé |
+| [`category-service`](/category-service/README.md) | Service métier | 8084 | 1 | Terminé |
+| [`review-service`](/review-service/README.md) | Service métier | 8085 | 1 | Terminé |
+| `sentiment-service` | Service métier (IA) | 8086 | À venir | À venir |
+| `ai-assistant-service` | Service métier (IA) | 8087 | À venir | À venir |
+| `notification-service` | Service métier | 8088 | À venir | À venir |
+| `stats-service` | Service métier | 8089 | À venir | À venir |
+| `payment-service` | Service métier | 8090 | À venir | À venir |
 
 ## 4. Stack technique
 
-| Domaine | Technologie                                       |
-|---|---------------------------------------------------|
-| Langage | Java 25                                           |
-| Framework | Spring Boot 3.x                                   |
+| Domaine | Technologie |
+|---|---|
+| Langage et framework | Java et Spring Boot (versions définies dans les `pom.xml`) |
 | Microservices | Spring Cloud (Eureka, Gateway, Config, OpenFeign) |
-| Persistance | Spring Data JPA, H2                               |
-| Build | Maven                                             |
-| Versioning | Git, Azure Repos                                  |
-| Gestion de projet | Azure Boards                                      |
+| Persistance | Spring Data JPA, PostgreSQL |
+| Build | Maven |
+| Tests d'API | Postman |
+| Versioning | Git, Azure Repos |
+| Gestion de projet | Azure Boards |
 
 ## 5. Structure du dépôt
 
-Chaque application est un projet Maven situé directement à la racine du dépôt.
+Chaque application est un projet Maven situé directement à la racine du dépôt, avec son propre `README.md`.
 
-bibliomind/
+```
+BiblioMind/
 ├── README.md
 ├── .gitignore
 ├── docs/
@@ -71,28 +74,53 @@ bibliomind/
 ├── eureka-server/
 ├── api-gateway/
 ├── category-service/
-├── user-service/
 ├── book-service/
 ├── loan-service/
 └── review-service/
+```
 
-## 6. Organisation Git
+## 6. Lancer le projet
+
+### Prérequis
+
+- JDK et Maven installés
+- PostgreSQL démarré, avec une base par service (`categorydb`, `bookdb`, `loandb`, `reviewdb`)
+
+### Ordre de démarrage
+
+1. PostgreSQL
+2. `eureka-server`
+3. Les services métier (`category-service`, `book-service`, `loan-service`, `review-service`)
+4. `api-gateway`
+
+Après le démarrage, attendez environ 30 secondes avant de tester : l'enregistrement dans Eureka n'est pas instantané.
+
+### Adresses utiles
+
+| Élément | URL |
+|---|---|
+| Tableau de bord Eureka | http://localhost:8761 |
+| API Gateway | http://localhost:8080 |
+| Routes de la Gateway | http://localhost:8080/actuator/gateway/routes |
+
+Le détail de chaque service (endpoints, modèle de données, base de données) se trouve dans son propre `README.md`.
+
+## 7. Organisation Git
 
 - `master` : branche principale, contient uniquement les versions de jalon validées.
 - Une branche personnelle par membre de l'équipe : `adnane`, `abdeladim`, `ilyass`, `amine`.
-- Les fusions vers `master` sont faites une fois les changements sont validés.
-- Chaque jalon est identifié par un **tag** : `v0.0`, `v1.0`, `v2.0`, etc.
+- Les fusions vers `master` sont faites par le responsable du projet, une fois les changements validés.
+- Chaque jalon est identifié par un **tag** posé sur `master`.
 
-| Jalon | Contenu | Tag |
-|---|---|---|
-| 0 | Conception : description, diagramme de classes, architecture | `v0.0` |
-| 1 | Microservices fonctionnels simples | `v1.0` |
-| 2 | Eureka Server et API Gateway | `v2.0` |
+| Jalon | Contenu | Tag | Statut |
+|---|---|---|---|
+| 0 | Conception : description, diagramme de classes, architecture | `v0.0` | Terminé |
+| 1 | Microservices fonctionnels simples | `v1.0` | Terminé |
+| 2 | Eureka Server et API Gateway | `v2.0` | En cours |
 
-## 7. Équipe
+## 8. Équipe
 
 - Adnane El kihel
-- Abdeladmim Sadik
+- Abdeladim Sadik
 - Ilyass Mahfouf
 - Amine Benana
-

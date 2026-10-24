@@ -7,8 +7,15 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/reviewdb
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:postgres}
+    password: ${DB_PASSWORD:Elkihel0119#}
   jpa:
     hibernate:
       ddl-auto: update
     show-sql: true
+eureka:
+  instance:
+    instance-id: ${spring.application.name}:${random.value}
+    prefer-ip-address: true
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/

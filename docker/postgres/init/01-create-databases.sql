@@ -1,0 +1,4 @@
+CREATE DATABASE categorydb;
+CREATE DATABASE bookdb;
+CREATE DATABASE loandb;
+CREATE DATABASE reviewdb;

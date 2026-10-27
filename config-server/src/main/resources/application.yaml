@@ -4,31 +4,36 @@ server:
 spring:
   application:
     name: config-server
+
   profiles:
-    active: composite,git,vault
+    active: git,vault
+
   security:
     user:
       name: ${CONFIG_SERVER_USER}
       password: ${CONFIG_SERVER_PASSWORD}
+
   cloud:
     config:
       server:
-        composite:
-          - type: vault
-            host: localhost
-            port: 8200
-            scheme: http
-            backend: secret
-            kv-version: 2
-            default-key: application
-          - type: git
-            uri: https://github.com/AbdelSadik/config-biblio.git
-            username: ${CONFIG_GIT_USERNAME}
-            password: ${CONFIG_GIT_TOKEN}
-            default-label: master
-            clone-on-start: true
-            refresh-rate: 60
-            force-pull: true
+        git:
+          uri: https://github.com/AbdelSadik/config-biblio.git
+          username: ${CONFIG_GIT_USERNAME}
+          password: ${CONFIG_GIT_TOKEN}
+          default-label: master
+          clone-on-start: true
+          order: 2
+
+        vault:
+          host: localhost
+          port: 8200
+          scheme: http
+          backend: secret
+          default-key: application
+          kv-version: 2
+          authentication: TOKEN
+          token: ${VAULT_TOKEN}
+          order: 1
 
 management:
   endpoints:
@@ -36,6 +41,3 @@ management:
       exposure:
         include: health,info
 
-logging:
-  level:
-    org.springframework.cloud.config.server: DEBUG

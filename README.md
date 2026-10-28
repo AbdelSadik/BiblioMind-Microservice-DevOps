@@ -33,21 +33,21 @@ Le schéma ci-dessous indique les applications du système avec leurs noms et le
 
 Cliquez sur le nom d'une application pour accéder à sa documentation.
 
-| Application | Type | Port | Jalon | Statut |
-|---|---|---|---|---|
-| [`eureka-server`](/eureka-server/README.md) | Infrastructure | 8761 | 2 | Terminé |
-| [`api-gateway`](/api-gateway/README.md) | Infrastructure | 8080 | 2 | En cours |
-| `config-server` | Infrastructure | 8888 | À venir | À venir |
-| [`book-service`](/book-service/README.md) | Service métier | 8081 | 1 | Terminé |
-| `user-service` | Service métier | 8082 | Reporté | Reporté |
-| [`loan-service`](/loan-service/README.md) | Service métier | 8083 | 1 | Terminé |
+| Application                                       | Type | Port | Jalon | Statut |
+|---------------------------------------------------|---|---|---|---|
+| [`eureka-server`](/eureka-server/README.md)       | Infrastructure | 8761 | 2 | Terminé |
+| [`api-gateway`](/api-gateway/README.md)           | Infrastructure | 8080 | 2 | En cours |
+| [`config-server`](/config-server/README.md)       | Infrastructure | 8888 | À venir | À venir |
+| [`book-service`](/book-service/README.md)         | Service métier | 8081 | 1 | Terminé |
+| `user-service`                                    | Service métier | 8082 | Reporté | Reporté |
+| [`loan-service`](/loan-service/README.md)         | Service métier | 8083 | 1 | Terminé |
 | [`category-service`](/category-service/README.md) | Service métier | 8084 | 1 | Terminé |
-| [`review-service`](/review-service/README.md) | Service métier | 8085 | 1 | Terminé |
-| `sentiment-service` | Service métier (IA) | 8086 | À venir | À venir |
-| `ai-assistant-service` | Service métier (IA) | 8087 | À venir | À venir |
-| `notification-service` | Service métier | 8088 | À venir | À venir |
-| `stats-service` | Service métier | 8089 | À venir | À venir |
-| `payment-service` | Service métier | 8090 | À venir | À venir |
+| [`review-service`](/review-service/README.md)     | Service métier | 8085 | 1 | Terminé |
+| `sentiment-service`                               | Service métier (IA) | 8086 | À venir | À venir |
+| `ai-assistant-service`                            | Service métier (IA) | 8087 | À venir | À venir |
+| `notification-service`                            | Service métier | 8088 | À venir | À venir |
+| `stats-service`                                   | Service métier | 8089 | À venir | À venir |
+| `payment-service`                                 | Service métier | 8090 | À venir | À venir |
 
 ## 4. Stack technique
 

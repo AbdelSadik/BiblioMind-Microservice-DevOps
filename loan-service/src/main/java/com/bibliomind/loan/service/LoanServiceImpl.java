@@ -9,14 +9,16 @@ import com.bibliomind.loan.exception.ResourceNotFoundException;
 import com.bibliomind.loan.repository.LoanRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import org.springframework.beans.factory.annotation.Value;
 import java.time.LocalDate;
 import java.util.List;
 
 @Service
 public class LoanServiceImpl implements LoanService {
 
-    private static final int LOAN_DURATION_DAYS = 14;
+
+    @Value("${loan.duration-days:14}")
+    private int loanDurationDays;
 
     private final LoanRepository loanRepository;
 
@@ -33,7 +35,7 @@ public class LoanServiceImpl implements LoanService {
         loan.setUserId(request.userId());
         loan.setBookId(request.bookId());
         loan.setLoanDate(today);
-        loan.setExpectedReturnDate(today.plusDays(LOAN_DURATION_DAYS));
+        loan.setExpectedReturnDate(today.plusDays(loanDurationDays));
         loan.setStatus(LoanStatus.ONGOING);
 
         return toResponse(loanRepository.save(loan));

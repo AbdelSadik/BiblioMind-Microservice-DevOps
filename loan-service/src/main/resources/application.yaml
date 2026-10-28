@@ -7,12 +7,15 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/loandb
     username: postgres
-    password: Elkihel0119#
+    password: ${DB_PASSWORD}
   jpa:
     hibernate:
       ddl-auto: update
     show-sql: true
     open-in-view: false
+
+loan:
+  duration-days: 14
 
 eureka:
   instance:

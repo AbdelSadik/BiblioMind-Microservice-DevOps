@@ -81,19 +81,23 @@ BiblioMind/
 
 ## 6. Lancer le projet
 
+Le guide détaillé (Docker, Vault, Config Server, variables d'environnement) se trouve dans
+[docs/installation-locale.md](/docs/installation-locale.md).
+
+### Ordre de démarrage (résumé)
+
+1. `docker compose up -d` et déverrouillage de Vault
+2. `config-server`
+3. `eureka-server`
+4. Les services métier
+5. `api-gateway`
+
+
 ### Prérequis
 
 - JDK et Maven installés
 - PostgreSQL démarré, avec une base par service (`categorydb`, `bookdb`, `loandb`, `reviewdb`)
 
-### Ordre de démarrage
-
-1. PostgreSQL
-2. `eureka-server`
-3. Les services métier (`category-service`, `book-service`, `loan-service`, `review-service`)
-4. `api-gateway`
-
-Après le démarrage, attendez environ 30 secondes avant de tester : l'enregistrement dans Eureka n'est pas instantané.
 
 ### Adresses utiles
 

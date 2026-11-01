@@ -1,26 +1,9 @@
-server:
-  port: 8083
-
 spring:
   application:
     name: loan-service
-  datasource:
-    url: jdbc:postgresql://localhost:5432/loandb
-    username: postgres
-    password: ${DB_PASSWORD}
-  jpa:
-    hibernate:
-      ddl-auto: update
-    show-sql: true
-    open-in-view: false
-
-loan:
-  duration-days: 14
-
-eureka:
-  instance:
-    instance-id: ${spring.application.name}:${random.value}
-    prefer-ip-address: true
-  client:
-    service-url:
-      defaultZone: http://localhost:8761/eureka/
+  config:
+    import: "configserver:http://localhost:8888"
+  cloud:
+    config:
+      username: ${CONFIG_SERVER_USER}
+      password: ${CONFIG_SERVER_PASSWORD}

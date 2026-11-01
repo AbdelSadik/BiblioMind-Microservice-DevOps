@@ -33,11 +33,11 @@ Le schéma ci-dessous indique les applications du système avec leurs noms et le
 
 Cliquez sur le nom d'une application pour accéder à sa documentation.
 
-| Application                                       | Type | Port | Jalon   | Statut |
-|---------------------------------------------------|---|---|---------|-------|
+| Application                                       | Type | Port | Jalon   | Statut  |
+|---------------------------------------------------|---|---|---------|---------|
 | [`eureka-server`](/eureka-server/README.md)       | Infrastructure | 8761 | 2       | Terminé |
 | [`api-gateway`](/api-gateway/README.md)           | Infrastructure | 8080 | 2       | Terminé |
-| [`config-server`](/config-server/README.md)       | Infrastructure | 8888 | 3       | En cours |
+| [`config-server`](/config-server/README.md)       | Infrastructure | 8888 | 3       | Terminé |
 | [`book-service`](/book-service/README.md)         | Service métier | 8081 | 1       | Terminé |
 | `user-service`                                    | Service métier | 8082 | Reporté | Reporté |
 | [`loan-service`](/loan-service/README.md)         | Service métier | 8083 | 1       | Terminé |
@@ -77,6 +77,7 @@ BiblioMind/
 ├── book-service/
 ├── loan-service/
 └── review-service/
+└── docker-compose.yml
 ```
 
 ## 6. Lancer le projet

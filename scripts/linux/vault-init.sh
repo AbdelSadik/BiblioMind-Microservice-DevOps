@@ -5,4 +5,3 @@ mkdir -p .vault
 sleep 3
 docker compose exec -T vault vault operator init -key-shares=1 -key-threshold=1 -format=json > .vault/init.json
 
-#initialiser vault

@@ -12,6 +12,7 @@ import com.bibliomind.bookservice.repository.BookRepository;
 import feign.FeignException;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -64,25 +65,25 @@ public class BookService {
     }
 
     public List<BookResponse> getAllBooks() {
-        return bookRepository.findAll().stream()
+        return bookRepository.findByArchivedFalse().stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
 
     public List<BookResponse> searchByTitle(String title) {
-        return bookRepository.findByTitleContainingIgnoreCase(title).stream()
+        return bookRepository.findByTitleContainingIgnoreCaseAndArchivedFalse(title).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
 
     public List<BookResponse> searchByAuthor(String author) {
-        return bookRepository.findByAuthorContainingIgnoreCase(author).stream()
+        return bookRepository.findByAuthorContainingIgnoreCaseAndArchivedFalse(author).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
 
     public List<BookResponse> searchByTitleOrAuthor(String title, String author) {
-        return bookRepository.findByTitleContainingIgnoreCaseOrAuthorContainingIgnoreCase(title, author).stream()
+        return bookRepository.findByTitleContainingIgnoreCaseOrAuthorContainingIgnoreCaseAndArchivedFalse(title, author).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
@@ -107,10 +108,11 @@ public class BookService {
     }
 
     public void deleteBook(Long id) {
-        if (!bookRepository.existsById(id)) {
-            throw new RuntimeException("Book not found with id: " + id);
-        }
-        bookRepository.deleteById(id);
+        Book book = bookRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Book not found with id: " + id));
+        book.setArchived(true);
+        book.setArchivedAt(LocalDateTime.now());
+        bookRepository.save(book);
     }
 
     public BookResponse updateStock(Long id, Integer quantity) {
@@ -124,6 +126,17 @@ public class BookService {
         return mapToResponse(updatedBook);
     }
 
+    public BookResponse restoreBook(Long id) {
+        Book book = bookRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Book not found with id: " + id));
+
+        book.setArchived(false);
+        book.setArchivedAt(null);
+
+        Book restoredBook = bookRepository.save(book);
+        return mapToResponse(restoredBook);
+    }
+
     private BookResponse mapToResponse(Book book) {
         return new BookResponse(
                 book.getId(),
@@ -134,7 +147,9 @@ public class BookService {
                 book.getPrice(),
                 book.getStock(),
                 book.getAvailable(),
-                book.getCategoryId()
+                book.getCategoryId(),
+                book.getArchived(),
+                book.getArchivedAt()
         );
     }
 
@@ -149,7 +164,9 @@ public class BookService {
                 book.getStock(),
                 book.getAvailable(),
                 book.getCategoryId(),
-                category
+                category,
+                book.getArchived(),
+                book.getArchivedAt()
         );
     }
 

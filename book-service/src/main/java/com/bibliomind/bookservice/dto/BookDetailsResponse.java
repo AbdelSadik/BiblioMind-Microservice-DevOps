@@ -1,5 +1,7 @@
 package com.bibliomind.bookservice.dto;
 
+import java.time.LocalDateTime;
+
 public class BookDetailsResponse {
     private Long id;
     private String title;
@@ -11,10 +13,12 @@ public class BookDetailsResponse {
     private Boolean available;
     private Long categoryId;
     private CategoryDTO category;
+    private Boolean archived;
+    private LocalDateTime archivedAt;
 
     public BookDetailsResponse() {}
 
-    public BookDetailsResponse(Long id, String title, String author, String isbn, String description, Double price, Integer stock, Boolean available, Long categoryId, CategoryDTO category) {
+    public BookDetailsResponse(Long id, String title, String author, String isbn, String description, Double price, Integer stock, Boolean available, Long categoryId, CategoryDTO category, Boolean archived, LocalDateTime archivedAt) {
         this.id = id;
         this.title = title;
         this.author = author;
@@ -25,6 +29,8 @@ public class BookDetailsResponse {
         this.available = available;
         this.categoryId = categoryId;
         this.category = category;
+        this.archived = archived;
+        this.archivedAt = archivedAt;
     }
 
     public Long getId() {
@@ -105,5 +111,21 @@ public class BookDetailsResponse {
 
     public void setCategory(CategoryDTO category) {
         this.category = category;
+    }
+
+    public Boolean getArchived() {
+        return archived;
+    }
+
+    public void setArchived(Boolean archived) {
+        this.archived = archived;
+    }
+
+    public LocalDateTime getArchivedAt() {
+        return archivedAt;
+    }
+
+    public void setArchivedAt(LocalDateTime archivedAt) {
+        this.archivedAt = archivedAt;
     }
 }

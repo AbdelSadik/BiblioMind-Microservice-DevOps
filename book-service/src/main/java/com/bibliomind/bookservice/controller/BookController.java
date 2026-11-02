@@ -134,4 +134,15 @@ public class BookController {
         BookResponse bookResponse = bookService.updateStock(id, quantity);
         return new ResponseEntity<>(bookResponse, HttpStatus.OK);
     }
+
+    @PutMapping("/{id}/restore")
+    @Operation(summary = "Restore archived book", description = "Restore an archived book (optional)")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Book restored successfully"),
+        @ApiResponse(responseCode = "404", description = "Book not found")
+    })
+    public ResponseEntity<BookResponse> restoreBook(@Parameter(description = "Book ID") @PathVariable Long id) {
+        BookResponse bookResponse = bookService.restoreBook(id);
+        return new ResponseEntity<>(bookResponse, HttpStatus.OK);
+    }
 }

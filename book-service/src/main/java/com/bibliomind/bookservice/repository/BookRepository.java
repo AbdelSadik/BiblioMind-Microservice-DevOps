@@ -12,4 +12,9 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     List<Book> findByTitleContainingIgnoreCase(String title);
     List<Book> findByAuthorContainingIgnoreCase(String author);
     List<Book> findByTitleContainingIgnoreCaseOrAuthorContainingIgnoreCase(String title, String author);
+
+    List<Book> findByArchivedFalse();
+    List<Book> findByTitleContainingIgnoreCaseAndArchivedFalse(String title);
+    List<Book> findByAuthorContainingIgnoreCaseAndArchivedFalse(String author);
+    List<Book> findByTitleContainingIgnoreCaseOrAuthorContainingIgnoreCaseAndArchivedFalse(String title, String author);
 }

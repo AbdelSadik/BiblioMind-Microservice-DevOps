@@ -1,9 +1,15 @@
 package com.bibliomind.bookservice.service;
 
+import com.bibliomind.bookservice.client.CategoryClient;
+import com.bibliomind.bookservice.dto.BookDetailsResponse;
 import com.bibliomind.bookservice.dto.BookRequest;
 import com.bibliomind.bookservice.dto.BookResponse;
+import com.bibliomind.bookservice.dto.CategoryDTO;
 import com.bibliomind.bookservice.entity.Book;
+import com.bibliomind.bookservice.exception.CategoryNotFoundException;
+import com.bibliomind.bookservice.exception.CategoryServiceUnavailableException;
 import com.bibliomind.bookservice.repository.BookRepository;
+import feign.FeignException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -14,12 +20,16 @@ import java.util.stream.Collectors;
 public class BookService {
 
     private final BookRepository bookRepository;
+    private final CategoryClient categoryClient;
 
-    public BookService(BookRepository bookRepository) {
+    public BookService(BookRepository bookRepository, CategoryClient categoryClient) {
         this.bookRepository = bookRepository;
+        this.categoryClient = categoryClient;
     }
 
     public BookResponse addBook(BookRequest bookRequest) {
+        verifyCategoryExists(bookRequest.getCategoryId());
+
         Book book = new Book();
         book.setTitle(bookRequest.getTitle());
         book.setAuthor(bookRequest.getAuthor());
@@ -28,6 +38,7 @@ public class BookService {
         book.setPrice(bookRequest.getPrice());
         book.setStock(bookRequest.getStock());
         book.setAvailable(bookRequest.getAvailable());
+        book.setCategoryId(bookRequest.getCategoryId());
 
         Book savedBook = bookRepository.save(book);
         return mapToResponse(savedBook);
@@ -36,6 +47,20 @@ public class BookService {
     public Optional<BookResponse> getBookById(Long id) {
         return bookRepository.findById(id)
                 .map(this::mapToResponse);
+    }
+
+    public Optional<BookDetailsResponse> getBookWithDetails(Long id) {
+        return bookRepository.findById(id)
+                .map(book -> {
+                    try {
+                        CategoryDTO category = categoryClient.getCategoryById(book.getCategoryId());
+                        return mapToDetailsResponse(book, category);
+                    } catch (FeignException.NotFound e) {
+                        throw new CategoryNotFoundException("Category not found with id " + book.getCategoryId());
+                    } catch (FeignException e) {
+                        throw new CategoryServiceUnavailableException("category-service is unavailable");
+                    }
+                });
     }
 
     public List<BookResponse> getAllBooks() {
@@ -63,6 +88,8 @@ public class BookService {
     }
 
     public BookResponse updateBook(Long id, BookRequest bookRequest) {
+        verifyCategoryExists(bookRequest.getCategoryId());
+
         Book book = bookRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Book not found with id: " + id));
 
@@ -73,6 +100,7 @@ public class BookService {
         book.setPrice(bookRequest.getPrice());
         book.setStock(bookRequest.getStock());
         book.setAvailable(bookRequest.getAvailable());
+        book.setCategoryId(bookRequest.getCategoryId());
 
         Book updatedBook = bookRepository.save(book);
         return mapToResponse(updatedBook);
@@ -105,7 +133,36 @@ public class BookService {
                 book.getDescription(),
                 book.getPrice(),
                 book.getStock(),
-                book.getAvailable()
+                book.getAvailable(),
+                book.getCategoryId()
         );
+    }
+
+    private BookDetailsResponse mapToDetailsResponse(Book book, CategoryDTO category) {
+        return new BookDetailsResponse(
+                book.getId(),
+                book.getTitle(),
+                book.getAuthor(),
+                book.getIsbn(),
+                book.getDescription(),
+                book.getPrice(),
+                book.getStock(),
+                book.getAvailable(),
+                book.getCategoryId(),
+                category
+        );
+    }
+
+    private void verifyCategoryExists(Long categoryId) {
+        try {
+            CategoryDTO category = categoryClient.getCategoryById(categoryId);
+            if (category == null) {
+                throw new CategoryNotFoundException("Category not found with id " + categoryId);
+            }
+        } catch (FeignException.NotFound e) {
+            throw new CategoryNotFoundException("Category not found with id " + categoryId);
+        } catch (FeignException e) {
+            throw new CategoryServiceUnavailableException("category-service is unavailable");
+        }
     }
 }

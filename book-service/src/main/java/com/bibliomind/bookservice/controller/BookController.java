@@ -1,5 +1,6 @@
 package com.bibliomind.bookservice.controller;
 
+import com.bibliomind.bookservice.dto.BookDetailsResponse;
 import com.bibliomind.bookservice.dto.BookRequest;
 import com.bibliomind.bookservice.dto.BookResponse;
 import com.bibliomind.bookservice.service.BookService;
@@ -16,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/books")
+@RequestMapping("/books")
 @Tag(name = "Books", description = "Book management APIs")
 public class BookController {
 
@@ -46,6 +47,19 @@ public class BookController {
     public ResponseEntity<BookResponse> getBookById(@Parameter(description = "Book ID") @PathVariable Long id) {
         return bookService.getBookById(id)
                 .map(bookResponse -> new ResponseEntity<>(bookResponse, HttpStatus.OK))
+                .orElse(new ResponseEntity<>(HttpStatus.NOT_FOUND));
+    }
+
+    @GetMapping("/{id}/details")
+    @Operation(summary = "Get book with category details", description = "Retrieve a book with its category information")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Book with category found"),
+        @ApiResponse(responseCode = "404", description = "Book or category not found"),
+        @ApiResponse(responseCode = "503", description = "Category service unavailable")
+    })
+    public ResponseEntity<BookDetailsResponse> getBookWithDetails(@Parameter(description = "Book ID") @PathVariable Long id) {
+        return bookService.getBookWithDetails(id)
+                .map(bookDetailsResponse -> new ResponseEntity<>(bookDetailsResponse, HttpStatus.OK))
                 .orElse(new ResponseEntity<>(HttpStatus.NOT_FOUND));
     }
 

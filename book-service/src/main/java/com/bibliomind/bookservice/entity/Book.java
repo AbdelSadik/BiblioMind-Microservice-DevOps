@@ -38,9 +38,13 @@ public class Book {
     @Column(nullable = false)
     private Boolean available = true;
 
+    @NotNull(message = "Category ID is required")
+    @Column(nullable = false)
+    private Long categoryId;
+
     public Book() {}
 
-    public Book(Long id, String title, String author, String isbn, String description, Double price, Integer stock, Boolean available) {
+    public Book(Long id, String title, String author, String isbn, String description, Double price, Integer stock, Boolean available, Long categoryId) {
         this.id = id;
         this.title = title;
         this.author = author;
@@ -49,6 +53,7 @@ public class Book {
         this.price = price;
         this.stock = stock;
         this.available = available;
+        this.categoryId = categoryId;
     }
 
     public Long getId() { return id; }
@@ -74,4 +79,7 @@ public class Book {
 
     public Boolean getAvailable() { return available; }
     public void setAvailable(Boolean available) { this.available = available; }
+
+    public Long getCategoryId() { return categoryId; }
+    public void setCategoryId(Long categoryId) { this.categoryId = categoryId; }
 }

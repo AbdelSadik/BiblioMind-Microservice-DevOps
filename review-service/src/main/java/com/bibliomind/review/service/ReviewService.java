@@ -1,42 +1,86 @@
 package com.bibliomind.review.service;
 
+import com.bibliomind.review.client.BookClient;
+import com.bibliomind.review.client.LoanClient;
+import com.bibliomind.review.client.RemoteServices;
+import com.bibliomind.review.dto.BookInfoResponse;
+import com.bibliomind.review.dto.LoanCheckResponse;
 import com.bibliomind.review.dto.RatingSummaryResponse;
 import com.bibliomind.review.dto.ReviewRequest;
 import com.bibliomind.review.dto.ReviewResponse;
+import com.bibliomind.review.dto.ReviewSummaryResponse;
+import com.bibliomind.review.entity.IdempotencyKey;
 import com.bibliomind.review.entity.Review;
 import com.bibliomind.review.entity.Sentiment;
+import com.bibliomind.review.exception.BusinessRuleException;
 import com.bibliomind.review.exception.DuplicateResourceException;
 import com.bibliomind.review.exception.ResourceNotFoundException;
+import com.bibliomind.review.exception.ServiceUnavailableException;
+import com.bibliomind.review.repository.IdempotencyKeyRepository;
 import com.bibliomind.review.repository.ReviewRepository;
+import feign.RetryableException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
 
 @Service
 public class ReviewService {
 
     private final ReviewRepository reviewRepository;
+    private final IdempotencyKeyRepository idempotencyKeyRepository;
+    private final BookClient bookClient;
+    private final LoanClient loanClient;
+    private final TransactionTemplate transactionTemplate;
 
-    public ReviewService(ReviewRepository reviewRepository) {
+    public ReviewService(ReviewRepository reviewRepository,
+                         IdempotencyKeyRepository idempotencyKeyRepository,
+                         BookClient bookClient,
+                         LoanClient loanClient,
+                         TransactionTemplate transactionTemplate) {
         this.reviewRepository = reviewRepository;
+        this.idempotencyKeyRepository = idempotencyKeyRepository;
+        this.bookClient = bookClient;
+        this.loanClient = loanClient;
+        this.transactionTemplate = transactionTemplate;
     }
 
-    @Transactional
-    public ReviewResponse create(ReviewRequest request) {
-        if (reviewRepository.existsByUserIdAndBookId(request.userId(), request.bookId())) {
-            throw new DuplicateResourceException(
-                    "L'adhérent " + request.userId() + " a déjà laissé un avis pour le livre " + request.bookId());
+    // Pas de @Transactional ici : on ne garde pas une transaction ouverte pendant les appels distants.
+    // L'écriture (avis + clé d'idempotence) se fait dans une transaction courte, après tous les contrôles.
+    public ReviewResponse create(String idempotencyKey, ReviewRequest request) {
+        String requestHash = hash(request);
+
+        // 1. Clé déjà connue : rejeu identique ou refus si le corps est différent
+        Optional<IdempotencyKey> existing = idempotencyKeyRepository.findByIdempotencyKey(idempotencyKey);
+        if (existing.isPresent()) {
+            return replay(existing.get(), requestHash);
         }
 
-        Review review = toEntity(request);
-        review.setDate(LocalDateTime.now());           // fixée par le serveur
-        review.setSentiment(Sentiment.NOT_ANALYZED);   // l'analyse viendra plus tard
+        // 2. Première requête : tous les contrôles avant toute écriture
+        validateCreation(request);
 
-        return toResponse(reviewRepository.save(review));
+        // 3. Écriture atomique de l'avis ET de la clé (tout ou rien)
+        try {
+            return transactionTemplate.execute(status -> persist(idempotencyKey, requestHash, request));
+        } catch (DataIntegrityViolationException e) {
+            // Contrainte d'unicité violée : requête simultanée avec la même clé, ou avis déjà créé entre-temps
+            return idempotencyKeyRepository.findByIdempotencyKey(idempotencyKey)
+                    .map(record -> replay(record, requestHash))
+                    .orElseThrow(() -> new DuplicateResourceException(
+                            "L'adhérent " + request.userId() + " a déjà laissé un avis pour le livre "
+                                    + request.bookId()));
+        }
     }
 
     @Transactional(readOnly = true)
@@ -63,6 +107,102 @@ public class ReviewService {
         Double average = reviewRepository.findAverageRatingByBookId(bookId);
         double rounded = BigDecimal.valueOf(average).setScale(1, RoundingMode.HALF_UP).doubleValue();
         return new RatingSummaryResponse(bookId, rounded, count);
+    }
+
+    // Résumé enrichi : le livre doit exister (404 même sans avis), puis note moyenne et nombre d'avis
+    public ReviewSummaryResponse getEnrichedSummary(Long bookId) {
+        BookInfoResponse book = fetchBook(bookId);
+        RatingSummaryResponse summary = getRatingSummary(bookId);
+        return new ReviewSummaryResponse(book, summary.averageRating(), summary.reviewCount());
+    }
+
+    // ---------- Création : contrôles, écriture, rejeu ----------
+
+    // Aucun effet en base : seulement des vérifications
+    private void validateCreation(ReviewRequest request) {
+        // Règle locale (peu coûteuse) : un seul avis par adhérent et par livre
+        if (reviewRepository.existsByUserIdAndBookId(request.userId(), request.bookId())) {
+            throw new DuplicateResourceException(
+                    "L'adhérent " + request.userId() + " a déjà laissé un avis pour le livre " + request.bookId());
+        }
+        // Le livre existe-t-il ? (404 sinon, 503 si book-service est indisponible)
+        fetchBook(request.bookId());
+        // L'adhérent a-t-il déjà emprunté ce livre ? (409 sinon, 503 si loan-service est indisponible)
+        checkBorrowed(request.userId(), request.bookId());
+    }
+
+    // Exécuté dans une transaction : si la clé existe déjà, tout est annulé (aucun avis orphelin)
+    private ReviewResponse persist(String idempotencyKey, String requestHash, ReviewRequest request) {
+        Review review = toEntity(request);
+        review.setDate(LocalDateTime.now());           // fixée par le serveur
+        review.setSentiment(Sentiment.NOT_ANALYZED);   // l'analyse viendra plus tard
+        Review saved = reviewRepository.saveAndFlush(review);
+
+        IdempotencyKey record = new IdempotencyKey();
+        record.setIdempotencyKey(idempotencyKey);
+        record.setRequestHash(requestHash);
+        record.setReviewId(saved.getId());
+        record.setCreatedAt(LocalDateTime.now());
+        idempotencyKeyRepository.saveAndFlush(record);
+
+        return toResponse(saved);
+    }
+
+    private ReviewResponse replay(IdempotencyKey record, String requestHash) {
+        if (!record.getRequestHash().equals(requestHash)) {
+            throw new BusinessRuleException(
+                    "La clé d'idempotence a déjà été utilisée pour une autre demande");
+        }
+        return getById(record.getReviewId());
+    }
+
+    // Empreinte SHA-256 des champs du corps de la requête
+    private String hash(ReviewRequest request) {
+        String content = request.userId() + "|" + request.bookId() + "|" + request.rating() + "|"
+                + request.comment();
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(content.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 indisponible", e);
+        }
+    }
+
+    // ---------- Appels vers les autres services ----------
+
+    private BookInfoResponse fetchBook(Long bookId) {
+        BookInfoResponse book;
+        try {
+            book = callRemote(RemoteServices.BOOK_SERVICE, () -> bookClient.getBookById(bookId));
+        } catch (ResourceNotFoundException e) {
+            throw new ResourceNotFoundException("Livre introuvable avec l'id " + bookId);
+        }
+        if (book == null) {
+            throw new ServiceUnavailableException(RemoteServices.BOOK_SERVICE);
+        }
+        return book;
+    }
+
+    private void checkBorrowed(Long userId, Long bookId) {
+        LoanCheckResponse result = callRemote(RemoteServices.LOAN_SERVICE,
+                () -> loanClient.checkLoan(userId, bookId));
+        if (result == null || result.borrowed() == null) {
+            // réponse inexploitable : on ne devine pas, on signale le service
+            throw new ServiceUnavailableException(RemoteServices.LOAN_SERVICE);
+        }
+        if (!result.borrowed()) {
+            throw new BusinessRuleException("L'adhérent doit avoir emprunté ce livre pour le noter");
+        }
+    }
+
+    // Connexion refusée ou délai dépassé (RetryableException) -> 503 qui nomme le service.
+    // Les réponses HTTP d'erreur (404, 409, 5xx) sont déjà traduites par FeignErrorDecoder.
+    private <T> T callRemote(String serviceName, Supplier<T> call) {
+        try {
+            return call.get();
+        } catch (RetryableException e) {
+            throw new ServiceUnavailableException(serviceName);
+        }
     }
 
     // ---------- Conversions DTO <-> entité (jamais dans le contrôleur) ----------

@@ -9,18 +9,19 @@ Gestion des avis des adhérents sur les livres.
 | Port | 8085 |
 | Nom d'application | `review-service` |
 | Base de données | PostgreSQL, base `reviewdb` |
-| Jalon | 1 |
-| Statut | Terminé |
+| Jalon | 4 (communication inter-services) |
+| Statut | En cours |
 | Responsable | À compléter |
 
 ## Endpoints
 
 | Méthode | URL | Description | Codes |
 |---|---|---|---|
-| POST | `/reviews` | Ajouter un avis | 201, 400, 409 |
+| POST | `/reviews` | Ajouter un avis (en-tête `Idempotency-Key` obligatoire, livre existant et emprunt préalable requis) | 201, 400, 404, 409, 503 |
 | GET | `/reviews/{id}` | Consulter un avis | 200, 404 |
 | GET | `/reviews/book/{bookId}` | Avis d'un livre | 200 |
 | GET | `/reviews/book/{bookId}/average` | Note moyenne d'un livre | 200 |
+| GET | `/reviews/book/{bookId}/summary` | Résumé enrichi : livre (id, titre, auteur), note moyenne, nombre d'avis | 200, 404, 503 |
 
 ## Modèle de données : Review
 
@@ -36,13 +37,65 @@ Gestion des avis des adhérents sur les livres.
 
 Un adhérent ne peut laisser qu'un seul avis par livre.
 
+## Dépendances (appels OpenFeign)
+
+| Service appelé | Endpoint | Objectif |
+|---|---|---|
+| `book-service` | `GET /books/{id}` | Vérifier que le livre existe, enrichir le résumé |
+| `loan-service` | `GET /loans/check?userId=X&bookId=Y` | Vérifier que l'adhérent a déjà emprunté le livre |
+
+Les services sont appelés par leur nom Eureka (aucune adresse ni port en dur). L'existence de l'adhérent n'est pas vérifiée directement (`user-service` est reporté) : la preuve est l'existence d'un emprunt.
+
+## Création d'un avis : ordre des contrôles
+
+1. Doublon local `(userId, bookId)` : 409.
+2. Livre existant (book-service) : 404 sinon.
+3. Emprunt préalable (loan-service) : 409 sinon.
+4. Enregistrement en base, uniquement si tous les contrôles ont réussi.
+
+## Idempotence de la création d'un avis
+
+`POST /reviews` exige l'en-tête `Idempotency-Key` (400 s'il est absent, vide ou de plus de 255 caractères).
+
+| Situation | Résultat |
+|---|---|
+| Première requête avec une clé | Traitement normal (201), la clé, l'empreinte SHA-256 du corps et l'identifiant de l'avis sont enregistrés (table `idempotency_keys`, horodatée) |
+| Même clé, même corps | Même réponse (201, même identifiant), aucun nouvel avis |
+| Même clé, corps différent | 409 « La clé d'idempotence a déjà été utilisée pour une autre demande » |
+| Requêtes simultanées avec la même clé | Un seul avis créé (unicité garantie par la base) |
+| Refus (404, 409, 503) | La clé n'est pas consommée : on peut réessayer avec la même clé |
+
+Un second avis du même adhérent pour le même livre avec une **nouvelle** clé reste refusé (409).
+
+## Gestion des erreurs de communication
+
+| Situation | Code | Exemple de message |
+|---|---|---|
+| Livre introuvable | 404 | Livre introuvable avec l'id 42 |
+| Aucun emprunt préalable ou avis déjà donné | 409 | L'adhérent doit avoir emprunté ce livre pour le noter |
+| Service distant injoignable, trop lent ou en erreur | 503 | Le service book-service est indisponible |
+
+## Configuration (dépôt `config-biblio`, fichier `review-service.yml`)
+
+```yaml
+spring:
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 5000
+```
+
+## Tests Postman
+
+Collection : [docs/review-service.postman_collection.json](docs/review-service.postman_collection.json) (variables `baseUrl`, `userId`, `bookId`…, tous les appels passent par la Gateway).
+
 ## Lancer le service
 
-1. Créer la base `reviewdb` dans PostgreSQL.
-2. Démarrer le service (après `eureka-server`).
-
-## Dépendances
-
-Aucun appel vers un autre service pour l'instant.
+1. Démarrer Docker, le Config Server et `eureka-server`.
+2. Démarrer `book-service` et `loan-service` (nécessaires pour créer un avis).
+3. Démarrer `review-service`.
 
 [Retour au README principal](/README.md)

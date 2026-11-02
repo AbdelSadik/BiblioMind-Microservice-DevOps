@@ -1,21 +1,29 @@
 package com.bibliomind.loan.service;
 
+import com.bibliomind.loan.dto.LoanCheckResponse;
+import com.bibliomind.loan.dto.LoanDetailsResponse;
 import com.bibliomind.loan.dto.LoanRequest;
 import com.bibliomind.loan.dto.LoanResponse;
-
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 public interface LoanService {
 
-    LoanResponse create(LoanRequest request);
+    LoanResponse create(String idempotencyKey, LoanRequest request);
 
     LoanResponse returnLoan(Long id);
 
     LoanResponse getById(Long id);
 
-    List<LoanResponse> getAll();
+    LoanDetailsResponse getDetails(Long id);
 
-    List<LoanResponse> getByUser(Long userId);
+    Page<LoanDetailsResponse> getAll(Pageable pageable);
 
-    List<LoanResponse> getOverdue();
+    Page<LoanDetailsResponse> getByUser(Long userId, Pageable pageable);
+
+    Page<LoanDetailsResponse> getOverdue(Pageable pageable);
+
+    LoanCheckResponse hasBorrowed(Long userId, Long bookId);
+
+
 }

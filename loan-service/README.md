@@ -17,12 +17,58 @@ Gestion des emprunts et des retours de livres.
 
 | Méthode | URL | Description | Codes |
 |---|---|---|---|
-| POST | `/loans` | Enregistrer un emprunt | 201, 400 |
-| PUT | `/loans/{id}/return` | Enregistrer un retour | 200, 404, 409 |
-| GET | `/loans` | Lister les emprunts | 200 |
+| POST | `/loans` | Enregistrer un emprunt (`Idempotency-Key` obligatoire) | 201, 400, 404, 409, 503 |
+| PUT | `/loans/{id}/return` | Enregistrer un retour | 200, 404, 409, 503 |
+| GET | `/loans?page=0&size=10` | Lister les emprunts paginés avec les livres | 200, 400, 404, 502, 503 |
 | GET | `/loans/{id}` | Consulter un emprunt | 200, 404 |
-| GET | `/loans/user/{userId}` | Historique d'un adhérent | 200 |
-| GET | `/loans/overdue` | Emprunts en retard | 200 |
+| GET | `/loans/{id}/details` | Consulter un emprunt avec son livre | 200, 404, 502, 503 |
+| GET | `/loans/check?userId=1&bookId=7` | Vérifier si l'adhérent a déjà emprunté le livre | 200, 400 |
+| GET | `/loans/user/{userId}?page=0&size=10` | Historique paginé d'un adhérent avec les livres | 200, 400, 404, 502, 503 |
+| GET | `/loans/overdue?page=0&size=10` | Emprunts en retard paginés avec les livres | 200, 400, 404, 502, 503 |
+
+### Pagination et informations du livre
+
+La pagination s'applique aux trois routes de liste. `page` commence à 0 ; `size` vaut 10 par défaut et doit être compris entre 1 et 50. Une page négative ou une taille hors limite renvoie `400 Bad Request`.
+
+Les listes générales et par adhérent sont triées par date d'emprunt décroissante, puis par identifiant décroissant. Les retards sont triés par date de retour attendue croissante, puis par identifiant croissant.
+
+Chaque élément de `content` contient l'emprunt dans `loan` et les informations récupérées depuis `book-service` dans `book` :
+
+```json
+{
+	"content": [
+		{
+			"loan": {
+				"id": 8,
+				"userId": 1,
+				"bookId": 8,
+				"loanDate": "2026-11-02",
+				"expectedReturnDate": "2026-11-16",
+				"actualReturnDate": "2026-11-02",
+				"status": "RETURNED"
+			},
+			"book": {
+				"id": 8,
+				"title": "Exemple de titre",
+				"author": "Exemple d'auteur",
+				"isbn": "9780000000000",
+				"description": null,
+				"price": 19.99,
+				"stock": 3,
+				"available": true
+			}
+		}
+	],
+	"page": 0,
+	"size": 10,
+	"totalElements": 1,
+	"totalPages": 1,
+	"first": true,
+	"last": true
+}
+```
+
+Exemple pour Postman : `GET http://localhost:8083/loans/user/1?page=0&size=10`. Pour consulter la page suivante, incrémentez `page` (`page=1`).
 
 ## Modèle de données : Loan
 
@@ -43,6 +89,6 @@ Gestion des emprunts et des retours de livres.
 
 ## Dépendances
 
-Aucun appel vers un autre service pour l'instant.
+Le service utilise OpenFeign pour communiquer de façon synchrone avec `book-service`. Chaque emprunt présent dans une page déclenche un appel de lecture du livre ; la taille maximale de 50 limite le nombre d'appels par réponse. Si un livre ne peut pas être récupéré, la réponse de la liste peut échouer avec `404`, `502` ou `503`.
 
 [Retour au README principal](/README.md)

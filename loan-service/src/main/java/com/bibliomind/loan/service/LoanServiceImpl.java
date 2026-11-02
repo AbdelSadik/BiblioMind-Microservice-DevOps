@@ -1,44 +1,100 @@
 package com.bibliomind.loan.service;
 
+import com.bibliomind.loan.client.BookServiceAdapter;
+import com.bibliomind.loan.dto.BookInfo;
+import com.bibliomind.loan.dto.LoanCheckResponse;
+import com.bibliomind.loan.dto.LoanDetailsResponse;
 import com.bibliomind.loan.dto.LoanRequest;
 import com.bibliomind.loan.dto.LoanResponse;
+import com.bibliomind.loan.entity.IdempotencyRecord;
 import com.bibliomind.loan.entity.Loan;
 import com.bibliomind.loan.entity.LoanStatus;
+import com.bibliomind.loan.exception.BadRequestException;
 import com.bibliomind.loan.exception.BusinessRuleException;
 import com.bibliomind.loan.exception.ResourceNotFoundException;
+import com.bibliomind.loan.repository.IdempotencyRepository;
 import com.bibliomind.loan.repository.LoanRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.beans.factory.annotation.Value;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
-import java.util.List;
+import java.time.LocalDateTime;
+import java.util.HexFormat;
+import java.util.Optional;
 
 @Service
+@RefreshScope
 public class LoanServiceImpl implements LoanService {
-
 
     @Value("${loan.duration-days:14}")
     private int loanDurationDays;
 
-    private final LoanRepository loanRepository;
+    @Value("${loan.max-active-per-user:3}")
+    private int maxActivePerUser;
 
-    public LoanServiceImpl(LoanRepository loanRepository) {
+    private final LoanRepository loanRepository;
+    private final IdempotencyRepository idempotencyRepository;
+    private final BookServiceAdapter bookService;
+
+    public LoanServiceImpl(LoanRepository loanRepository,
+                           IdempotencyRepository idempotencyRepository,
+                           BookServiceAdapter bookService) {
         this.loanRepository = loanRepository;
+        this.idempotencyRepository = idempotencyRepository;
+        this.bookService = bookService;
     }
 
     @Override
     @Transactional
-    public LoanResponse create(LoanRequest request) {
-        LocalDate today = LocalDate.now();
+    public LoanResponse create(String idempotencyKey, LoanRequest request) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            throw new BadRequestException("L'en-tête Idempotency-Key est obligatoire");
+        }
+        String key = idempotencyKey.trim();
+        String hash = hash(request);
 
+        // 1. Rejeu d'une requête déjà traitée avec succès
+        Optional<IdempotencyRecord> existing = idempotencyRepository.findByIdempotencyKey(key);
+        if (existing.isPresent()) {
+            return replay(existing.get(), hash);
+        }
+
+        // 2. Règles métier locales
+        if (loanRepository.existsByUserIdAndBookIdAndStatus(request.userId(), request.bookId(), LoanStatus.ONGOING)) {
+            throw new BusinessRuleException("L'adhérent a déjà un emprunt en cours pour ce livre");
+        }
+        if (loanRepository.countByUserIdAndStatus(request.userId(), LoanStatus.ONGOING) >= maxActivePerUser) {
+            throw new BusinessRuleException("Limite de " + maxActivePerUser + " emprunts en cours atteinte pour cet adhérent");
+        }
+
+        // 3. Enregistrement de l'emprunt puis de la clé d'idempotence
+        LocalDate today = LocalDate.now();
         Loan loan = new Loan();
         loan.setUserId(request.userId());
         loan.setBookId(request.bookId());
         loan.setLoanDate(today);
         loan.setExpectedReturnDate(today.plusDays(loanDurationDays));
         loan.setStatus(LoanStatus.ONGOING);
+        Loan saved = loanRepository.saveAndFlush(loan);
 
-        return toResponse(loanRepository.save(loan));
+        IdempotencyRecord record = new IdempotencyRecord();
+        record.setIdempotencyKey(key);
+        record.setRequestHash(hash);
+        record.setLoanId(saved.getId());
+        record.setCreatedAt(LocalDateTime.now());
+        idempotencyRepository.saveAndFlush(record);
+
+        // 4. Le stock est vérifié puis ajusté par book-service ; un échec annule la transaction locale.
+        bookService.updateStock(saved.getBookId(), -1);
+
+        return toResponse(saved);
     }
 
     @Override
@@ -52,8 +108,11 @@ public class LoanServiceImpl implements LoanService {
 
         loan.setActualReturnDate(LocalDate.now());
         loan.setStatus(LoanStatus.RETURNED);
+        Loan saved = loanRepository.saveAndFlush(loan);
 
-        return toResponse(loanRepository.save(loan));
+        bookService.updateStock(saved.getBookId(), 1);
+
+        return toResponse(saved);
     }
 
     @Override
@@ -64,28 +123,63 @@ public class LoanServiceImpl implements LoanService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<LoanResponse> getAll() {
-        return loanRepository.findAll().stream()
-                .map(this::toResponse)
-                .toList();
+    public LoanDetailsResponse getDetails(Long id) {
+        return toDetailsResponse(findOrThrow(id));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<LoanResponse> getByUser(Long userId) {
-        return loanRepository.findByUserIdOrderByLoanDateDescIdDesc(userId).stream()
-                .map(this::toResponse)
-                .toList();
+    public Page<LoanDetailsResponse> getAll(Pageable pageable) {
+        return loanRepository.findAll(pageable).map(this::toDetailsResponse);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<LoanResponse> getOverdue() {
+    public Page<LoanDetailsResponse> getByUser(Long userId, Pageable pageable) {
+        return loanRepository.findByUserId(userId, pageable).map(this::toDetailsResponse);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<LoanDetailsResponse> getOverdue(Pageable pageable) {
         return loanRepository
-                .findByStatusAndExpectedReturnDateBefore(LoanStatus.ONGOING, LocalDate.now())
-                .stream()
-                .map(this::toResponse)
-                .toList();
+                .findByStatusAndExpectedReturnDateBefore(LoanStatus.ONGOING, LocalDate.now(), pageable)
+                .map(this::toDetailsResponse);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public LoanCheckResponse hasBorrowed(Long userId, Long bookId) {
+        return new LoanCheckResponse(loanRepository.existsByUserIdAndBookId(userId, bookId));
+    }
+
+    // ---------- méthodes privées ----------
+
+    private LoanResponse replay(IdempotencyRecord record, String hash) {
+        if (!record.getRequestHash().equals(hash)) {
+            throw new BusinessRuleException("Cette clé d'idempotence a déjà été utilisée pour une autre demande");
+        }
+        Loan loan = findOrThrow(record.getLoanId());
+        // Réponse initiale reconstruite à l'identique (état à la création)
+        return new LoanResponse(
+                loan.getId(),
+                loan.getUserId(),
+                loan.getBookId(),
+                loan.getLoanDate(),
+                loan.getExpectedReturnDate(),
+                null,
+                LoanStatus.ONGOING
+        );
+    }
+
+    private String hash(LoanRequest request) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            String content = request.userId() + ":" + request.bookId();
+            return HexFormat.of().formatHex(digest.digest(content.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private Loan findOrThrow(Long id) {
@@ -103,5 +197,10 @@ public class LoanServiceImpl implements LoanService {
                 loan.getActualReturnDate(),
                 loan.getStatus()
         );
+    }
+
+    private LoanDetailsResponse toDetailsResponse(Loan loan) {
+        BookInfo book = bookService.getBook(loan.getBookId());
+        return new LoanDetailsResponse(toResponse(loan), book);
     }
 }

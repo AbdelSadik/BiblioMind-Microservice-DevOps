@@ -1,0 +1,110 @@
+package com.bibliomind.loan.service;
+
+import com.bibliomind.loan.client.BookServiceAdapter;
+import com.bibliomind.loan.dto.BookInfo;
+import com.bibliomind.loan.dto.LoanDetailsResponse;
+import com.bibliomind.loan.dto.LoanRequest;
+import com.bibliomind.loan.entity.Loan;
+import com.bibliomind.loan.entity.LoanStatus;
+import com.bibliomind.loan.repository.IdempotencyRepository;
+import com.bibliomind.loan.repository.LoanRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class LoanServiceImplTest {
+
+    @Mock
+    private LoanRepository loanRepository;
+
+    @Mock
+    private IdempotencyRepository idempotencyRepository;
+
+    @Mock
+    private BookServiceAdapter bookService;
+
+    @InjectMocks
+    private LoanServiceImpl loanService;
+
+    @BeforeEach
+    void setUp() {
+        ReflectionTestUtils.setField(loanService, "loanDurationDays", 14);
+        ReflectionTestUtils.setField(loanService, "maxActivePerUser", 3);
+    }
+
+    @Test
+    void createsLoanThroughSingleStockUpdateOperation() {
+        when(idempotencyRepository.findByIdempotencyKey("request-1")).thenReturn(Optional.empty());
+        when(loanRepository.existsByUserIdAndBookIdAndStatus(12L, 7L, LoanStatus.ONGOING)).thenReturn(false);
+        when(loanRepository.countByUserIdAndStatus(12L, LoanStatus.ONGOING)).thenReturn(0L);
+        when(loanRepository.saveAndFlush(any(Loan.class))).thenAnswer(invocation -> {
+            Loan loan = invocation.getArgument(0);
+            loan.setId(42L);
+            return loan;
+        });
+
+        loanService.create("request-1", new LoanRequest(12L, 7L));
+
+        verify(bookService, never()).getBook(7L);
+        verify(bookService).updateStock(7L, -1);
+    }
+
+    @Test
+    void returnsPagedLoansEnrichedWithBookData() {
+        Pageable pageable = PageRequest.of(0, 10, Sort.by("loanDate").descending());
+        Loan loan = loan(42L, 12L, 7L);
+        when(loanRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(loan), pageable, 1));
+        when(bookService.getBook(7L)).thenReturn(new BookInfo(7L, "Dune", "Frank Herbert", "ISBN-7", null, 10.0, 4, true));
+
+        Page<LoanDetailsResponse> result = loanService.getAll(pageable);
+
+        assertEquals(1, result.getTotalElements());
+        assertEquals(42L, result.getContent().get(0).loan().id());
+        assertEquals("Dune", result.getContent().get(0).book().title());
+    }
+
+    @Test
+    void returnsPagedUserLoansEnrichedWithBookData() {
+        Pageable pageable = PageRequest.of(0, 10, Sort.by("loanDate").descending().and(Sort.by("id").descending()));
+        Loan loan = loan(42L, 12L, 7L);
+        when(loanRepository.findByUserId(12L, pageable)).thenReturn(new PageImpl<>(List.of(loan), pageable, 1));
+        when(bookService.getBook(7L)).thenReturn(new BookInfo(7L, "Dune", "Frank Herbert", "ISBN-7", null, 10.0, 4, true));
+
+        Page<LoanDetailsResponse> result = loanService.getByUser(12L, pageable);
+
+        assertEquals(1, result.getTotalElements());
+        assertEquals(12L, result.getContent().get(0).loan().userId());
+        assertEquals("Dune", result.getContent().get(0).book().title());
+    }
+
+    private Loan loan(Long id, Long userId, Long bookId) {
+        Loan loan = new Loan();
+        loan.setId(id);
+        loan.setUserId(userId);
+        loan.setBookId(bookId);
+        loan.setLoanDate(LocalDate.of(2026, 11, 2));
+        loan.setExpectedReturnDate(LocalDate.of(2026, 11, 16));
+        loan.setStatus(LoanStatus.ONGOING);
+        return loan;
+    }
+}

@@ -26,6 +26,9 @@ public class BookRequest {
 
     private Boolean available = true;
 
+    @NotNull(message = "Category ID is required")
+    private Long categoryId;
+
     public BookRequest() {}
 
     public String getTitle() { return title; }
@@ -48,4 +51,7 @@ public class BookRequest {
 
     public Boolean getAvailable() { return available; }
     public void setAvailable(Boolean available) { this.available = available; }
+
+    public Long getCategoryId() { return categoryId; }
+    public void setCategoryId(Long categoryId) { this.categoryId = categoryId; }
 }

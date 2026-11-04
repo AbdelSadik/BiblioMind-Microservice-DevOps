@@ -46,6 +46,9 @@ public class Review {
     @Column(nullable = false)
     private Sentiment sentiment;
 
+    @Column(nullable = false)
+    private boolean visible = true;
+
     public Review() {
     }
 
@@ -69,4 +72,7 @@ public class Review {
 
     public Sentiment getSentiment() { return sentiment; }
     public void setSentiment(Sentiment sentiment) { this.sentiment = sentiment; }
+
+    public boolean isVisible() { return visible; }
+    public void setVisible(boolean visible) { this.visible = visible; }
 }

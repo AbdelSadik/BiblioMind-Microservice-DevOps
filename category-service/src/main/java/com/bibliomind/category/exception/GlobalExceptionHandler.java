@@ -3,9 +3,11 @@ package com.bibliomind.category.exception;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import java.lang.IllegalArgumentException;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -32,6 +34,24 @@ public class GlobalExceptionHandler {
         Map<String, Object> body = buildErrorBody(
                 HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI());
 
+        return new ResponseEntity<>(body, HttpStatus.CONFLICT);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, Object>> handleBadRequest(
+            IllegalArgumentException ex, HttpServletRequest request) {
+        Map<String, Object> body = buildErrorBody(
+                HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI());
+        return new ResponseEntity<>(body, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleIntegrity(
+            DataIntegrityViolationException ex, HttpServletRequest request) {
+        Map<String, Object> body = buildErrorBody(
+                HttpStatus.CONFLICT,
+                "Conflit d'enregistrement : la requête a déjà été traitée ou la ressource existe déjà",
+                request.getRequestURI());
         return new ResponseEntity<>(body, HttpStatus.CONFLICT);
     }
 

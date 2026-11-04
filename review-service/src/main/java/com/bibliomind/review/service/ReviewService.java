@@ -85,14 +85,24 @@ public class ReviewService {
 
     @Transactional(readOnly = true)
     public ReviewResponse getById(Long id) {
-        Review review = reviewRepository.findById(id)
+        Review review = reviewRepository.findByIdAndVisibleTrue(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Avis introuvable avec l'id " + id));
         return toResponse(review);
     }
 
+    @Transactional
+    public void delete(Long id) {
+        Review review = reviewRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Avis introuvable avec l'id " + id));
+        if (review.isVisible()) {
+            review.setVisible(false);
+            reviewRepository.save(review);
+        }
+    }
+
     @Transactional(readOnly = true)
     public List<ReviewResponse> getByBookId(Long bookId) {
-        return reviewRepository.findByBookIdOrderByDateDesc(bookId)
+        return reviewRepository.findByBookIdAndVisibleTrueOrderByDateDesc(bookId)
                 .stream()
                 .map(this::toResponse)
                 .toList();
@@ -100,7 +110,7 @@ public class ReviewService {
 
     @Transactional(readOnly = true)
     public RatingSummaryResponse getRatingSummary(Long bookId) {
-        long count = reviewRepository.countByBookId(bookId);
+        long count = reviewRepository.countByBookIdAndVisibleTrue(bookId);
         if (count == 0) {
             return new RatingSummaryResponse(bookId, 0.0, 0);
         }
@@ -126,7 +136,15 @@ public class ReviewService {
                     "L'adhérent " + request.userId() + " a déjà laissé un avis pour le livre " + request.bookId());
         }
         // Le livre existe-t-il ? (404 sinon, 503 si book-service est indisponible)
-        fetchBook(request.bookId());
+        BookInfoResponse book = fetchBook(request.bookId());
+        if (book.archived() == null) {
+            throw new ServiceUnavailableException(
+                    "book-service (état d'archivage absent dans la réponse)");
+        }
+        if (book.archived()) {
+            throw new BusinessRuleException(
+                    "Le livre " + request.bookId() + " est archivé et ne peut pas recevoir d'avis");
+        }
         // L'adhérent a-t-il déjà emprunté ce livre ? (409 sinon, 503 si loan-service est indisponible)
         checkBorrowed(request.userId(), request.bookId());
     }
@@ -224,7 +242,8 @@ public class ReviewService {
                 review.getRating(),
                 review.getComment(),
                 review.getDate(),
-                review.getSentiment()
+                review.getSentiment(),
+                review.isVisible()
         );
     }
 }

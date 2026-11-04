@@ -25,5 +25,6 @@ public interface LoanService {
 
     LoanCheckResponse hasBorrowed(Long userId, Long bookId);
 
+    long countByBook(Long bookId);
 
 }

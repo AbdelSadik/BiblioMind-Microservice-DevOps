@@ -11,6 +11,7 @@ public record ReviewResponse(
         Integer rating,
         String comment,
         LocalDateTime date,
-        Sentiment sentiment
+        Sentiment sentiment,
+        boolean visible
 ) {
 }

@@ -17,13 +17,17 @@ Gestion du catalogue de livres et de leur stock.
 
 | Méthode | URL | Description | Codes |
 |---|---|---|---|
-| GET | `/books` | Lister les livres | 200 |
-| GET | `/books/{id}` | Consulter un livre | 200, 404 |
-| POST | `/books` | Ajouter un livre | 201, 400, 409 |
+| GET | `/books` | Lister les livres actifs paginés (`page`, `size`) | 200, 400 |
+| GET | `/books/{id}/details` | Consulter un livre avec catégorie, avis visibles et nombre d'emprunts | 200, 404, 503 |
+| GET | `/books/{id}` | Consulter un livre, y compris archivé | 200, 404 avec message |
+| POST | `/books` | Ajouter un livre (header `Idempotency-Key` obligatoire) | 201, 400, 409 |
 | PUT | `/books/{id}` | Modifier un livre | 200, 400, 404, 409 |
-| DELETE | `/books/{id}` | Supprimer un livre | 204, 404 |
-| GET | `/books/search?title=&author=` | Rechercher par titre ou auteur | 200, 400 |
-| PUT | `/books/{id}/stock?delta=` | Mettre à jour le stock | 200, 404, 409 |
+| DELETE | `/books/{id}` | Archiver un livre sans supprimer la ligne | 204, 404 |
+| PUT | `/books/{id}/restore` | Restaurer un livre archivé | 200, 404 |
+| GET | `/books/search/title?title=&page=&size=` | Rechercher par titre, paginé | 200, 400 |
+| GET | `/books/search/author?author=&page=&size=` | Rechercher par auteur, paginé | 200, 400 |
+| GET | `/books/search?title=&author=&page=&size=` | Rechercher par titre ou auteur, paginé | 200, 400 |
+| PATCH | `/books/{id}/stock?quantity=` | Remplacer le stock disponible | 200, 404, 409 |
 
 ## Modèle de données : Book
 
@@ -34,10 +38,22 @@ Gestion du catalogue de livres et de leur stock.
 | author | String | Obligatoire, 150 caractères maximum |
 | isbn | String | Obligatoire, unique, 10 ou 13 caractères |
 | description | String | Facultatif, 1000 caractères maximum |
-| publicationYear | Integer | Obligatoire, entre 1450 et 2100 |
-| totalCopies | Integer | Obligatoire, au minimum 1 |
-| availableCopies | Integer | Calculé par le serveur, entre 0 et totalCopies |
+| price | Double | Facultatif, strictement positif si renseigné |
+| stock | Integer | Obligatoire, supérieur ou égal à 0 |
+| available | Boolean | Calculé/actualisé selon le stock |
 | categoryId | Long | Obligatoire, sans vérification au jalon 1 |
+| archived | Boolean | `false` par défaut |
+| archivedAt | LocalDateTime | Date d'archivage, nullable |
+
+Les listes et les trois recherches (`/search/title`, `/search/author`, `/search`) excluent les
+livres archivés. `page` commence à 0, `size` vaut 10 par défaut et est limité à 50. La réponse
+contient `content`, `page`, `size`, `totalElements`, `totalPages`, `first` et `last`.
+
+`GET /books/{id}/details` ajoute `category`, `reviews` et `loanCount`. Les avis sont récupérés
+depuis `review-service` et seuls les avis visibles sont exposés.
+
+`POST /books` exige un en-tête `Idempotency-Key` de 255 caractères maximum. Le rejeu avec le même
+corps restitue la même création ; une même clé avec un corps différent renvoie `409 Conflict`.
 
 ## Lancer le service
 
@@ -46,6 +62,13 @@ Gestion du catalogue de livres et de leur stock.
 
 ## Dépendances
 
-Aucun appel vers un autre service pour l'instant.
+| Service appelé | Endpoint | Objectif |
+|---|---|---|
+| `category-service` | `GET /categories/{id}` | Enrichir les détails du livre avec sa catégorie |
+| `review-service` | `GET /reviews/book/{bookId}` | Ajouter les avis visibles dans les détails |
+| `loan-service` | `GET /loans/book/{bookId}/count` | Ajouter le nombre d'emprunts dans les détails |
+
+Les appels d'enrichissement sont effectués uniquement par `GET /books/{id}/details`. Une
+indisponibilité d'un service distant est renvoyée comme erreur de disponibilité.
 
 [Retour au README principal](/README.md)

@@ -3,7 +3,6 @@ package com.bibliomind.category.controller;
 import com.bibliomind.category.dto.CategoryRequest;
 import com.bibliomind.category.dto.CategoryResponse;
 import com.bibliomind.category.service.CategoryService;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -13,6 +12,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -32,12 +32,6 @@ public class CategoryController {
         this.categoryService = categoryService;
     }
 
-    @GetMapping("/lb-test")
-    public String testLoadBalancer(
-            HttpServletRequest request) {
-        return "Instance répondante : port "
-                + request.getLocalPort();
-    }
 
 
     @GetMapping
@@ -52,8 +46,15 @@ public class CategoryController {
 
     @PostMapping
     public ResponseEntity<CategoryResponse> createCategory(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CategoryRequest request) {
-        CategoryResponse created = categoryService.create(request);
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            throw new IllegalArgumentException("L'en-tête Idempotency-Key est obligatoire");
+        }
+        if (idempotencyKey.trim().length() > 255) {
+            throw new IllegalArgumentException("L'en-tête Idempotency-Key ne doit pas dépasser 255 caractères");
+        }
+        CategoryResponse created = categoryService.create(idempotencyKey.trim(), request);
         return new ResponseEntity<>(created, HttpStatus.CREATED);
     }
 
@@ -67,6 +68,12 @@ public class CategoryController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteCategory(@PathVariable Long id) {
         categoryService.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{id}/restore")
+    public ResponseEntity<Void> restoreCategory(@PathVariable Long id) {
+        categoryService.restore(id);
         return ResponseEntity.noContent().build();
     }
 }

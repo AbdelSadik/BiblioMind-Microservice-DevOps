@@ -1,6 +1,7 @@
 package com.bibliomind.bookservice.dto;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public class BookDetailsResponse {
     private Long id;
@@ -15,6 +16,8 @@ public class BookDetailsResponse {
     private CategoryDTO category;
     private Boolean archived;
     private LocalDateTime archivedAt;
+    private List<BookReviewResponse> reviews;
+    private long loanCount;
 
     public BookDetailsResponse() {}
 
@@ -127,5 +130,21 @@ public class BookDetailsResponse {
 
     public void setArchivedAt(LocalDateTime archivedAt) {
         this.archivedAt = archivedAt;
+    }
+
+    public List<BookReviewResponse> getReviews() {
+        return reviews;
+    }
+
+    public void setReviews(List<BookReviewResponse> reviews) {
+        this.reviews = reviews;
+    }
+
+    public long getLoanCount() {
+        return loanCount;
+    }
+
+    public void setLoanCount(long loanCount) {
+        this.loanCount = loanCount;
     }
 }

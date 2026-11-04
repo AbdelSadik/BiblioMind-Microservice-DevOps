@@ -21,8 +21,9 @@ Gestion des emprunts et des retours de livres.
 | PUT | `/loans/{id}/return` | Enregistrer un retour | 200, 404, 409, 503 |
 | GET | `/loans?page=0&size=10` | Lister les emprunts paginés avec les livres | 200, 400, 404, 502, 503 |
 | GET | `/loans/{id}` | Consulter un emprunt | 200, 404 |
-| GET | `/loans/{id}/details` | Consulter un emprunt avec son livre | 200, 404, 502, 503 |
+| GET | `/loans/{id}/details` | Consulter un emprunt avec ses livres | 200, 404, 502, 503 |
 | GET | `/loans/check?userId=1&bookId=7` | Vérifier si l'adhérent a déjà emprunté le livre | 200, 400 |
+| GET | `/loans/book/{bookId}/count` | Compter les emprunts associés à un livre | 200 |
 | GET | `/loans/user/{userId}?page=0&size=10` | Historique paginé d'un adhérent avec les livres | 200, 400, 404, 502, 503 |
 | GET | `/loans/overdue?page=0&size=10` | Emprunts en retard paginés avec les livres | 200, 400, 404, 502, 503 |
 
@@ -32,7 +33,21 @@ La pagination s'applique aux trois routes de liste. `page` commence à 0 ; `size
 
 Les listes générales et par adhérent sont triées par date d'emprunt décroissante, puis par identifiant décroissant. Les retards sont triés par date de retour attendue croissante, puis par identifiant croissant.
 
-Chaque élément de `content` contient l'emprunt dans `loan` et les informations récupérées depuis `book-service` dans `book` :
+Un emprunt peut contenir plusieurs livres. La création attend un tableau `bookIds` :
+
+```json
+{
+  "userId": 1001,
+  "bookIds": [7, 8, 9]
+}
+```
+
+Le même livre ne peut pas apparaître deux fois dans une demande, et un adhérent ne peut pas avoir
+deux emprunts en cours pour le même livre. Le plafond `loan.max-active-per-user` compte les livres
+actuellement empruntés, y compris ceux regroupés dans un même emprunt.
+
+Chaque élément de `content` contient l'emprunt dans `loan` et les informations récupérées depuis
+`book-service` dans `books` :
 
 ```json
 {
@@ -41,13 +56,13 @@ Chaque élément de `content` contient l'emprunt dans `loan` et les informations
 			"loan": {
 				"id": 8,
 				"userId": 1,
-				"bookId": 8,
+				"bookIds": [8, 9],
 				"loanDate": "2026-11-02",
 				"expectedReturnDate": "2026-11-16",
 				"actualReturnDate": "2026-11-02",
 				"status": "RETURNED"
 			},
-			"book": {
+			"books": [{
 				"id": 8,
 				"title": "Exemple de titre",
 				"author": "Exemple d'auteur",
@@ -56,7 +71,7 @@ Chaque élément de `content` contient l'emprunt dans `loan` et les informations
 				"price": 19.99,
 				"stock": 3,
 				"available": true
-			}
+			}]
 		}
 	],
 	"page": 0,
@@ -68,7 +83,12 @@ Chaque élément de `content` contient l'emprunt dans `loan` et les informations
 }
 ```
 
-Exemple pour Postman : `GET http://localhost:8083/loans/user/1?page=0&size=10`. Pour consulter la page suivante, incrémentez `page` (`page=1`).
+Exemple : `GET http://localhost:8083/loans/user/1?page=0&size=10`. Pour consulter la page suivante,
+incrémentez `page` (`page=1`). En passant par la Gateway, utilisez `http://localhost:8080/loans`.
+
+`POST /loans` exige l'en-tête `Idempotency-Key`. Un livre archivé est systématiquement refusé par
+le contrôle effectué via `book-service`; aucun stock n'est modifié dans ce cas. Le service traite
+les livres séquentiellement et restitue tous les livres lors du retour.
 
 ## Modèle de données : Loan
 
@@ -76,7 +96,7 @@ Exemple pour Postman : `GET http://localhost:8083/loans/user/1?page=0&size=10`. 
 |---|---|---|
 | id | Long | Généré automatiquement |
 | userId | Long | Obligatoire, sans vérification au jalon 1 |
-| bookId | Long | Obligatoire, sans vérification au jalon 1 |
+| items | List<LoanItem> | Au moins un livre ; chaque livre est unique dans l'emprunt |
 | loanDate | LocalDate | Date du jour, fixée par le serveur |
 | expectedReturnDate | LocalDate | loanDate plus 14 jours |
 | actualReturnDate | LocalDate | Vide jusqu'au retour |
@@ -85,7 +105,11 @@ Exemple pour Postman : `GET http://localhost:8083/loans/user/1?page=0&size=10`. 
 ## Lancer le service
 
 1. Créer la base `loandb` dans PostgreSQL.
-2. Démarrer le service (après `eureka-server`).
+2. Lors de la migration d'une base existante, conserver `loans.book_id` pendant la transition :
+   Hibernate crée `loan_items` et les nouvelles créations renseignent `loans.book_id` avec le premier
+   livre pour rester compatibles avec l'ancien schéma. Les lignes historiques doivent être copiées
+   vers `loan_items` avant de rendre l'ancien champ supprimable.
+3. Démarrer le service (après `eureka-server`).
 
 ## Dépendances
 

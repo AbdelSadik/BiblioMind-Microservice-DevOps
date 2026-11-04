@@ -26,7 +26,10 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -55,8 +58,8 @@ class LoanServiceImplTest {
     @Test
     void createsLoanThroughSingleStockUpdateOperation() {
         when(idempotencyRepository.findByIdempotencyKey("request-1")).thenReturn(Optional.empty());
-        when(loanRepository.existsByUserIdAndBookIdAndStatus(12L, 7L, LoanStatus.ONGOING)).thenReturn(false);
-        when(loanRepository.countByUserIdAndStatus(12L, LoanStatus.ONGOING)).thenReturn(0L);
+        when(loanRepository.existsByUserIdAndItemsBookIdAndStatus(12L, 7L, LoanStatus.ONGOING)).thenReturn(false);
+        when(loanRepository.countDistinctBooksByUserIdAndStatus(12L, LoanStatus.ONGOING)).thenReturn(0L);
         when(loanRepository.saveAndFlush(any(Loan.class))).thenAnswer(invocation -> {
             Loan loan = invocation.getArgument(0);
             loan.setId(42L);
@@ -70,11 +73,42 @@ class LoanServiceImplTest {
     }
 
     @Test
+    void createsOneLoanAndUpdatesStockForEveryBook() {
+        when(idempotencyRepository.findByIdempotencyKey("request-many")).thenReturn(Optional.empty());
+        when(loanRepository.existsByUserIdAndItemsBookIdAndStatus(12L, 7L, LoanStatus.ONGOING))
+                .thenReturn(false);
+        when(loanRepository.existsByUserIdAndItemsBookIdAndStatus(12L, 8L, LoanStatus.ONGOING))
+                .thenReturn(false);
+        when(loanRepository.countDistinctBooksByUserIdAndStatus(12L, LoanStatus.ONGOING)).thenReturn(0L);
+        when(loanRepository.saveAndFlush(any(Loan.class))).thenAnswer(invocation -> {
+            Loan loan = invocation.getArgument(0);
+            loan.setId(43L);
+            return loan;
+        });
+
+        loanService.create("request-many", new LoanRequest(12L, List.of(7L, 8L)));
+
+        verify(bookService).updateStock(7L, -1);
+        verify(bookService).updateStock(8L, -1);
+    }
+
+    @Test
+    void rejectsDuplicateBookInSameLoanRequest() {
+        when(idempotencyRepository.findByIdempotencyKey("request-duplicate")).thenReturn(Optional.empty());
+
+        assertThrows(RuntimeException.class,
+                () -> loanService.create("request-duplicate", new LoanRequest(12L, List.of(7L, 7L))));
+
+        verify(bookService, never()).updateStock(anyLong(), anyInt());
+    }
+
+    @Test
     void returnsPagedLoansEnrichedWithBookData() {
         Pageable pageable = PageRequest.of(0, 10, Sort.by("loanDate").descending());
         Loan loan = loan(42L, 12L, 7L);
         when(loanRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(loan), pageable, 1));
-        when(bookService.getBook(7L)).thenReturn(new BookInfo(7L, "Dune", "Frank Herbert", "ISBN-7", null, 10.0, 4, true));
+        when(bookService.getBook(7L)).thenReturn(
+                new BookInfo(7L, "Dune", "Frank Herbert", "ISBN-7", null, 10.0, 4, true, false));
 
         Page<LoanDetailsResponse> result = loanService.getAll(pageable);
 
@@ -88,7 +122,8 @@ class LoanServiceImplTest {
         Pageable pageable = PageRequest.of(0, 10, Sort.by("loanDate").descending().and(Sort.by("id").descending()));
         Loan loan = loan(42L, 12L, 7L);
         when(loanRepository.findByUserId(12L, pageable)).thenReturn(new PageImpl<>(List.of(loan), pageable, 1));
-        when(bookService.getBook(7L)).thenReturn(new BookInfo(7L, "Dune", "Frank Herbert", "ISBN-7", null, 10.0, 4, true));
+        when(bookService.getBook(7L)).thenReturn(
+                new BookInfo(7L, "Dune", "Frank Herbert", "ISBN-7", null, 10.0, 4, true, false));
 
         Page<LoanDetailsResponse> result = loanService.getByUser(12L, pageable);
 

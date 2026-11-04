@@ -19,6 +19,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.mock;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 
 class BookServiceAdapterTest {
 
@@ -54,12 +56,32 @@ class BookServiceAdapterTest {
 
     @Test
     void rejectsBookResponseWithoutStock() {
-        when(bookClient.getBook(7L)).thenReturn(book(7L, null));
+        when(bookClient.getBook(7L)).thenReturn(book(7L, null, false));
 
         assertThrows(BadGatewayException.class, () -> adapter.updateStock(7L, -1));
 
         verify(bookClient).getBook(7L);
         verify(bookClient, never()).updateStock(7L, 0);
+    }
+
+    @Test
+    void rejectsArchivedBookBeforeUpdatingStock() {
+        when(bookClient.getBook(7L)).thenReturn(book(7L, 3, true));
+
+        assertThrows(BusinessRuleException.class, () -> adapter.updateStock(7L, -1));
+
+        verify(bookClient).getBook(7L);
+        verify(bookClient, never()).updateStock(anyLong(), anyInt());
+    }
+
+    @Test
+    void rejectsBookResponseWithoutArchiveState() {
+        when(bookClient.getBook(7L)).thenReturn(book(7L, 3, null));
+
+        assertThrows(BadGatewayException.class, () -> adapter.updateStock(7L, -1));
+
+        verify(bookClient).getBook(7L);
+        verify(bookClient, never()).updateStock(anyLong(), anyInt());
     }
 
     @Test
@@ -84,7 +106,12 @@ class BookServiceAdapterTest {
     }
 
     private BookInfo book(Long id, Integer stock) {
-        return new BookInfo(id, "Title", "Author", "ISBN", null, 10.0, stock, stock != null && stock > 0);
+        return book(id, stock, false);
+    }
+
+    private BookInfo book(Long id, Integer stock, Boolean archived) {
+        return new BookInfo(id, "Title", "Author", "ISBN", null, 10.0, stock,
+                stock != null && stock > 0, archived);
     }
 
     private FeignException feignError(int status) {

@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 public record BookInfoResponse(
         Long id,
         String title,
-        String author
+        String author,
+        Boolean archived
 ) {
 }

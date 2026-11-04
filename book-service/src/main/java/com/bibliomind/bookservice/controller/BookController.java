@@ -3,6 +3,8 @@ package com.bibliomind.bookservice.controller;
 import com.bibliomind.bookservice.dto.BookDetailsResponse;
 import com.bibliomind.bookservice.dto.BookRequest;
 import com.bibliomind.bookservice.dto.BookResponse;
+import com.bibliomind.bookservice.dto.BookPageResponse;
+import com.bibliomind.bookservice.exception.BookNotFoundException;
 import com.bibliomind.bookservice.service.BookService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -12,6 +14,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -33,8 +37,16 @@ public class BookController {
         @ApiResponse(responseCode = "201", description = "Book created successfully"),
         @ApiResponse(responseCode = "400", description = "Invalid input")
     })
-    public ResponseEntity<BookResponse> addBook(@Valid @RequestBody BookRequest bookRequest) {
-        BookResponse bookResponse = bookService.addBook(bookRequest);
+    public ResponseEntity<BookResponse> addBook(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody BookRequest bookRequest) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            throw new IllegalArgumentException("L'en-tête Idempotency-Key est obligatoire");
+        }
+        if (idempotencyKey.trim().length() > 255) {
+            throw new IllegalArgumentException("L'en-tête Idempotency-Key ne doit pas dépasser 255 caractères");
+        }
+        BookResponse bookResponse = bookService.addBook(idempotencyKey.trim(), bookRequest);
         return new ResponseEntity<>(bookResponse, HttpStatus.CREATED);
     }
 
@@ -45,9 +57,8 @@ public class BookController {
         @ApiResponse(responseCode = "404", description = "Book not found")
     })
     public ResponseEntity<BookResponse> getBookById(@Parameter(description = "Book ID") @PathVariable Long id) {
-        return bookService.getBookById(id)
-                .map(bookResponse -> new ResponseEntity<>(bookResponse, HttpStatus.OK))
-                .orElse(new ResponseEntity<>(HttpStatus.NOT_FOUND));
+        return ResponseEntity.ok(bookService.getBookById(id)
+                .orElseThrow(() -> new BookNotFoundException("Book not found with id: " + id)));
     }
 
     @GetMapping("/{id}/details")
@@ -58,43 +69,67 @@ public class BookController {
         @ApiResponse(responseCode = "503", description = "Category service unavailable")
     })
     public ResponseEntity<BookDetailsResponse> getBookWithDetails(@Parameter(description = "Book ID") @PathVariable Long id) {
-        return bookService.getBookWithDetails(id)
-                .map(bookDetailsResponse -> new ResponseEntity<>(bookDetailsResponse, HttpStatus.OK))
-                .orElse(new ResponseEntity<>(HttpStatus.NOT_FOUND));
+        return ResponseEntity.ok(bookService.getBookWithDetails(id)
+                .orElseThrow(() -> new BookNotFoundException("Book not found with id: " + id)));
     }
 
     @GetMapping
     @Operation(summary = "Get all books", description = "Retrieve all books in the library")
     @ApiResponse(responseCode = "200", description = "List of books retrieved successfully")
-    public ResponseEntity<List<BookResponse>> getAllBooks() {
-        List<BookResponse> books = bookService.getAllBooks();
-        return new ResponseEntity<>(books, HttpStatus.OK);
+    public ResponseEntity<BookPageResponse> getAllBooks(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        if (page < 0 || size < 1 || size > 50) {
+            throw new IllegalArgumentException("page doit être >= 0 et size doit être compris entre 1 et 50");
+        }
+        return ResponseEntity.ok(BookPageResponse.from(
+                bookService.getAllBooks(PageRequest.of(page, size,
+                        Sort.by("title").ascending().and(Sort.by("id").ascending())))));
     }
 
     @GetMapping("/search/title")
     @Operation(summary = "Search books by title", description = "Search for books by title (case-insensitive)")
     @ApiResponse(responseCode = "200", description = "Search results retrieved successfully")
-    public ResponseEntity<List<BookResponse>> searchByTitle(@Parameter(description = "Title to search for") @RequestParam String title) {
-        List<BookResponse> books = bookService.searchByTitle(title);
-        return new ResponseEntity<>(books, HttpStatus.OK);
+    public ResponseEntity<BookPageResponse> searchByTitle(
+            @Parameter(description = "Title to search for") @RequestParam String title,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(BookPageResponse.from(
+                bookService.searchByTitle(title, pageable(page, size))));
     }
 
     @GetMapping("/search/author")
     @Operation(summary = "Search books by author", description = "Search for books by author (case-insensitive)")
     @ApiResponse(responseCode = "200", description = "Search results retrieved successfully")
-    public ResponseEntity<List<BookResponse>> searchByAuthor(@Parameter(description = "Author to search for") @RequestParam String author) {
-        List<BookResponse> books = bookService.searchByAuthor(author);
-        return new ResponseEntity<>(books, HttpStatus.OK);
+    public ResponseEntity<BookPageResponse> searchByAuthor(
+            @Parameter(description = "Author to search for") @RequestParam String author,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(BookPageResponse.from(
+                bookService.searchByAuthor(author, pageable(page, size))));
     }
 
     @GetMapping("/search")
     @Operation(summary = "Search books by title or author", description = "Search for books by title or author (case-insensitive)")
     @ApiResponse(responseCode = "200", description = "Search results retrieved successfully")
-    public ResponseEntity<List<BookResponse>> searchByTitleOrAuthor(
+    public ResponseEntity<BookPageResponse> searchByTitleOrAuthor(
             @Parameter(description = "Title to search for") @RequestParam(required = false) String title,
-            @Parameter(description = "Author to search for") @RequestParam(required = false) String author) {
-        List<BookResponse> books = bookService.searchByTitleOrAuthor(title, author);
-        return new ResponseEntity<>(books, HttpStatus.OK);
+            @Parameter(description = "Author to search for") @RequestParam(required = false) String author,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        if ((title == null || title.isBlank()) && (author == null || author.isBlank())) {
+            throw new IllegalArgumentException("title ou author doit être renseigné");
+        }
+        return ResponseEntity.ok(BookPageResponse.from(
+                bookService.searchByTitleOrAuthor(title, author, pageable(page, size))));
+    }
+
+    private PageRequest pageable(int page, int size) {
+        if (page < 0 || size < 1 || size > 50) {
+            throw new IllegalArgumentException("page doit être >= 0 et size doit être compris entre 1 et 50");
+        }
+        return PageRequest.of(page, size,
+                Sort.by("title").ascending().and(Sort.by("id").ascending()));
     }
 
     @PutMapping("/{id}")

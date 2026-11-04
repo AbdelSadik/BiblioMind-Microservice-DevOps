@@ -18,8 +18,9 @@ Gestion des avis des adhérents sur les livres.
 | Méthode | URL | Description | Codes |
 |---|---|---|---|
 | POST | `/reviews` | Ajouter un avis (en-tête `Idempotency-Key` obligatoire, livre existant et emprunt préalable requis) | 201, 400, 404, 409, 503 |
-| GET | `/reviews/{id}` | Consulter un avis | 200, 404 |
-| GET | `/reviews/book/{bookId}` | Avis d'un livre | 200 |
+| DELETE | `/reviews/{id}` | Masquer un avis sans supprimer la ligne en base | 204, 404 |
+| GET | `/reviews/{id}` | Consulter un avis visible | 200, 404 |
+| GET | `/reviews/book/{bookId}` | Avis visibles d'un livre | 200 |
 | GET | `/reviews/book/{bookId}/average` | Note moyenne d'un livre | 200 |
 | GET | `/reviews/book/{bookId}/summary` | Résumé enrichi : livre (id, titre, auteur), note moyenne, nombre d'avis | 200, 404, 503 |
 
@@ -34,8 +35,16 @@ Gestion des avis des adhérents sur les livres.
 | comment | String | Obligatoire, 1000 caractères maximum |
 | date | LocalDateTime | Fixée par le serveur |
 | sentiment | Sentiment | `NOT_ANALYZED` par défaut |
+| visible | Boolean | `true` par défaut ; `false` après suppression logique |
 
 Un adhérent ne peut laisser qu'un seul avis par livre.
+
+Les avis ne sont exposés par aucun endpoint de lecture lorsqu'ils ont `visible=false`.
+`DELETE /reviews/{id}` effectue une suppression logique et renvoie `204 No Content`. Il ne supprime
+pas la ligne en base ; il positionne `visible=false`. Un avis invisible est traité comme inexistant
+par les endpoints de lecture et n'est pas inclus dans les statistiques.
+La moyenne et le nombre d'avis utilisent uniquement les avis visibles. Une nouvelle création
+reste interdite pour le même couple `(userId, bookId)`, même si l'ancien avis est masqué.
 
 ## Dépendances (appels OpenFeign)
 

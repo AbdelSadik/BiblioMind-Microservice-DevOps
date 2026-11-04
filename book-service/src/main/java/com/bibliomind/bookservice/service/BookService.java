@@ -1,17 +1,31 @@
 package com.bibliomind.bookservice.service;
 
 import com.bibliomind.bookservice.client.CategoryClient;
+import com.bibliomind.bookservice.client.LoanClient;
+import com.bibliomind.bookservice.client.ReviewClient;
+import com.bibliomind.bookservice.dto.BookPageResponse;
+import com.bibliomind.bookservice.dto.BookReviewResponse;
 import com.bibliomind.bookservice.dto.BookDetailsResponse;
 import com.bibliomind.bookservice.dto.BookRequest;
 import com.bibliomind.bookservice.dto.BookResponse;
 import com.bibliomind.bookservice.dto.CategoryDTO;
 import com.bibliomind.bookservice.entity.Book;
+import com.bibliomind.bookservice.entity.BookIdempotencyRecord;
+import com.bibliomind.bookservice.exception.DuplicateResourceException;
+import com.bibliomind.bookservice.repository.BookIdempotencyRepository;
 import com.bibliomind.bookservice.exception.CategoryNotFoundException;
 import com.bibliomind.bookservice.exception.CategoryServiceUnavailableException;
 import com.bibliomind.bookservice.repository.BookRepository;
 import feign.FeignException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -22,13 +36,36 @@ public class BookService {
 
     private final BookRepository bookRepository;
     private final CategoryClient categoryClient;
+    private final BookIdempotencyRepository idempotencyRepository;
+    private final ReviewClient reviewClient;
+    private final LoanClient loanClient;
 
-    public BookService(BookRepository bookRepository, CategoryClient categoryClient) {
+    public BookService(BookRepository bookRepository, CategoryClient categoryClient,
+                       BookIdempotencyRepository idempotencyRepository,
+                       ReviewClient reviewClient, LoanClient loanClient) {
         this.bookRepository = bookRepository;
         this.categoryClient = categoryClient;
+        this.idempotencyRepository = idempotencyRepository;
+        this.reviewClient = reviewClient;
+        this.loanClient = loanClient;
     }
 
-    public BookResponse addBook(BookRequest bookRequest) {
+    @Transactional
+    public BookResponse addBook(String idempotencyKey, BookRequest bookRequest) {
+        String requestHash = hash(bookRequest);
+        var existing = idempotencyRepository.findByIdempotencyKey(idempotencyKey);
+        if (existing.isPresent()) {
+            if (!existing.get().getRequestHash().equals(requestHash)) {
+                throw new DuplicateResourceException(
+                        "Cette clé d'idempotence a déjà été utilisée pour une autre demande");
+            }
+            return getBookById(existing.get().getBookId())
+                    .orElseThrow(() -> new IllegalStateException("Enregistrement d'idempotence incohérent"));
+        }
+        if (bookRepository.existsByIsbn(bookRequest.getIsbn())) {
+            throw new DuplicateResourceException(
+                    "Un livre avec l'ISBN '" + bookRequest.getIsbn() + "' existe déjà");
+        }
         verifyCategoryExists(bookRequest.getCategoryId());
 
         Book book = new Book();
@@ -42,7 +79,25 @@ public class BookService {
         book.setCategoryId(bookRequest.getCategoryId());
 
         Book savedBook = bookRepository.save(book);
+        BookIdempotencyRecord record = new BookIdempotencyRecord();
+        record.setIdempotencyKey(idempotencyKey);
+        record.setRequestHash(requestHash);
+        record.setBookId(savedBook.getId());
+        record.setCreatedAt(java.time.LocalDateTime.now());
+        idempotencyRepository.saveAndFlush(record);
         return mapToResponse(savedBook);
+    }
+
+    private String hash(BookRequest request) {
+        String content = String.valueOf(request.getTitle()) + "|" + request.getAuthor() + "|"
+                + request.getIsbn() + "|" + request.getDescription() + "|" + request.getPrice() + "|"
+                + request.getStock() + "|" + request.getAvailable() + "|" + request.getCategoryId();
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(content.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 indisponible", e);
+        }
     }
 
     public Optional<BookResponse> getBookById(Long id) {
@@ -55,37 +110,37 @@ public class BookService {
                 .map(book -> {
                     try {
                         CategoryDTO category = categoryClient.getCategoryById(book.getCategoryId());
-                        return mapToDetailsResponse(book, category);
+                        BookDetailsResponse response = mapToDetailsResponse(book, category);
+                        response.setReviews(reviewClient.getReviewsByBook(id));
+                        response.setLoanCount(loanClient.countByBook(id));
+                        return response;
                     } catch (FeignException.NotFound e) {
-                        throw new CategoryNotFoundException("Category not found with id " + book.getCategoryId());
+                        throw new CategoryNotFoundException("Related resource not found for book " + id);
                     } catch (FeignException e) {
-                        throw new CategoryServiceUnavailableException("category-service is unavailable");
+                        throw new CategoryServiceUnavailableException(
+                                "A related service is unavailable while loading book details");
                     }
                 });
     }
 
-    public List<BookResponse> getAllBooks() {
-        return bookRepository.findByArchivedFalse().stream()
-                .map(this::mapToResponse)
-                .collect(Collectors.toList());
+    public Page<BookResponse> getAllBooks(Pageable pageable) {
+        return bookRepository.findByArchivedFalse(pageable).map(this::mapToResponse);
     }
 
-    public List<BookResponse> searchByTitle(String title) {
-        return bookRepository.findByTitleContainingIgnoreCaseAndArchivedFalse(title).stream()
-                .map(this::mapToResponse)
-                .collect(Collectors.toList());
+    public Page<BookResponse> searchByTitle(String title, Pageable pageable) {
+        return bookRepository.findByTitleContainingIgnoreCaseAndArchivedFalse(title, pageable)
+                .map(this::mapToResponse);
     }
 
-    public List<BookResponse> searchByAuthor(String author) {
-        return bookRepository.findByAuthorContainingIgnoreCaseAndArchivedFalse(author).stream()
-                .map(this::mapToResponse)
-                .collect(Collectors.toList());
+    public Page<BookResponse> searchByAuthor(String author, Pageable pageable) {
+        return bookRepository.findByAuthorContainingIgnoreCaseAndArchivedFalse(author, pageable)
+                .map(this::mapToResponse);
     }
 
-    public List<BookResponse> searchByTitleOrAuthor(String title, String author) {
-        return bookRepository.findByTitleContainingIgnoreCaseOrAuthorContainingIgnoreCaseAndArchivedFalse(title, author).stream()
-                .map(this::mapToResponse)
-                .collect(Collectors.toList());
+    public Page<BookResponse> searchByTitleOrAuthor(String title, String author, Pageable pageable) {
+        return bookRepository
+                .findByTitleContainingIgnoreCaseOrAuthorContainingIgnoreCaseAndArchivedFalse(title, author, pageable)
+                .map(this::mapToResponse);
     }
 
     public BookResponse updateBook(Long id, BookRequest bookRequest) {

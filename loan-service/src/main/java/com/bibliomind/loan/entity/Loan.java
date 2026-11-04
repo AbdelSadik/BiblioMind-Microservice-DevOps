@@ -1,18 +1,13 @@
 package com.bibliomind.loan.entity;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "loans")
@@ -28,8 +23,28 @@ public class Loan {
     @Column(nullable = false)
     private Long userId;
 
-    @Column(nullable = false)
-    private Long bookId;
+    // Kept during the transition from the one-book schema; it is populated with
+    // the first item so existing databases remain compatible.
+    @Column(name = "book_id", nullable = false)
+    private Long legacyBookId;
+
+    @OneToMany(mappedBy = "loan", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<LoanItem> items = new ArrayList<>();
+
+    @Deprecated
+    public Long getBookId() {
+        return items.isEmpty() ? legacyBookId : items.getFirst().getBookId();
+    }
+
+    @Deprecated
+    public void setBookId(Long bookId) {
+        LoanItem item = new LoanItem();
+        item.setLoan(this);
+        item.setBookId(bookId);
+        legacyBookId = bookId;
+        items.clear();
+        items.add(item);
+    }
 
     @Column(nullable = false)
     private LocalDate loanDate;

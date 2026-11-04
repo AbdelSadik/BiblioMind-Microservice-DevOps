@@ -8,6 +8,7 @@ public record BookInfo(
         String description,
         Double price,
         Integer stock,
-        Boolean available
+        Boolean available,
+        Boolean archived
 ) {
 }

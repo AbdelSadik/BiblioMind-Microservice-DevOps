@@ -8,6 +8,7 @@ import com.bibliomind.loan.dto.LoanRequest;
 import com.bibliomind.loan.dto.LoanResponse;
 import com.bibliomind.loan.entity.IdempotencyRecord;
 import com.bibliomind.loan.entity.Loan;
+import com.bibliomind.loan.entity.LoanItem;
 import com.bibliomind.loan.entity.LoanStatus;
 import com.bibliomind.loan.exception.BadRequestException;
 import com.bibliomind.loan.exception.BusinessRuleException;
@@ -67,10 +68,18 @@ public class LoanServiceImpl implements LoanService {
         }
 
         // 2. Règles métier locales
-        if (loanRepository.existsByUserIdAndBookIdAndStatus(request.userId(), request.bookId(), LoanStatus.ONGOING)) {
-            throw new BusinessRuleException("L'adhérent a déjà un emprunt en cours pour ce livre");
+        if (request.bookIds().stream().distinct().count() != request.bookIds().size()) {
+            throw new BadRequestException("La liste des livres ne doit pas contenir de doublons");
         }
-        if (loanRepository.countByUserIdAndStatus(request.userId(), LoanStatus.ONGOING) >= maxActivePerUser) {
+        for (Long bookId : request.bookIds()) {
+            if (loanRepository.existsByUserIdAndItemsBookIdAndStatus(
+                    request.userId(), bookId, LoanStatus.ONGOING)) {
+                throw new BusinessRuleException("L'adhérent a déjà un emprunt en cours pour le livre " + bookId);
+            }
+        }
+        long activeBooks = loanRepository.countDistinctBooksByUserIdAndStatus(
+                request.userId(), LoanStatus.ONGOING);
+        if (activeBooks + request.bookIds().size() > maxActivePerUser) {
             throw new BusinessRuleException("Limite de " + maxActivePerUser + " emprunts en cours atteinte pour cet adhérent");
         }
 
@@ -78,7 +87,13 @@ public class LoanServiceImpl implements LoanService {
         LocalDate today = LocalDate.now();
         Loan loan = new Loan();
         loan.setUserId(request.userId());
-        loan.setBookId(request.bookId());
+        for (Long bookId : request.bookIds()) {
+            LoanItem item = new LoanItem();
+            item.setLoan(loan);
+            item.setBookId(bookId);
+            loan.getItems().add(item);
+        }
+        loan.setLegacyBookId(request.bookIds().getFirst());
         loan.setLoanDate(today);
         loan.setExpectedReturnDate(today.plusDays(loanDurationDays));
         loan.setStatus(LoanStatus.ONGOING);
@@ -92,7 +107,7 @@ public class LoanServiceImpl implements LoanService {
         idempotencyRepository.saveAndFlush(record);
 
         // 4. Le stock est vérifié puis ajusté par book-service ; un échec annule la transaction locale.
-        bookService.updateStock(saved.getBookId(), -1);
+        request.bookIds().forEach(bookId -> bookService.updateStock(bookId, -1));
 
         return toResponse(saved);
     }
@@ -110,7 +125,7 @@ public class LoanServiceImpl implements LoanService {
         loan.setStatus(LoanStatus.RETURNED);
         Loan saved = loanRepository.saveAndFlush(loan);
 
-        bookService.updateStock(saved.getBookId(), 1);
+        bookIds(saved).forEach(bookId -> bookService.updateStock(bookId, 1));
 
         return toResponse(saved);
     }
@@ -150,7 +165,13 @@ public class LoanServiceImpl implements LoanService {
     @Override
     @Transactional(readOnly = true)
     public LoanCheckResponse hasBorrowed(Long userId, Long bookId) {
-        return new LoanCheckResponse(loanRepository.existsByUserIdAndBookId(userId, bookId));
+        return new LoanCheckResponse(loanRepository.existsByUserIdAndItemsBookId(userId, bookId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countByBook(Long bookId) {
+        return loanRepository.countByBookId(bookId);
     }
 
     // ---------- méthodes privées ----------
@@ -164,7 +185,7 @@ public class LoanServiceImpl implements LoanService {
         return new LoanResponse(
                 loan.getId(),
                 loan.getUserId(),
-                loan.getBookId(),
+                bookIds(loan),
                 loan.getLoanDate(),
                 loan.getExpectedReturnDate(),
                 null,
@@ -175,7 +196,7 @@ public class LoanServiceImpl implements LoanService {
     private String hash(LoanRequest request) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            String content = request.userId() + ":" + request.bookId();
+            String content = request.userId() + ":" + request.bookIds();
             return HexFormat.of().formatHex(digest.digest(content.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
@@ -191,7 +212,7 @@ public class LoanServiceImpl implements LoanService {
         return new LoanResponse(
                 loan.getId(),
                 loan.getUserId(),
-                loan.getBookId(),
+                bookIds(loan),
                 loan.getLoanDate(),
                 loan.getExpectedReturnDate(),
                 loan.getActualReturnDate(),
@@ -200,7 +221,14 @@ public class LoanServiceImpl implements LoanService {
     }
 
     private LoanDetailsResponse toDetailsResponse(Loan loan) {
-        BookInfo book = bookService.getBook(loan.getBookId());
-        return new LoanDetailsResponse(toResponse(loan), book);
+        return new LoanDetailsResponse(toResponse(loan),
+                bookIds(loan).stream().map(bookService::getBook).toList());
+    }
+
+    private java.util.List<Long> bookIds(Loan loan) {
+        if (loan.getItems().isEmpty() && loan.getBookId() != null) {
+            return java.util.List.of(loan.getBookId());
+        }
+        return loan.getItems().stream().map(LoanItem::getBookId).toList();
     }
 }

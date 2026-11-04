@@ -35,6 +35,13 @@ public class BookServiceAdapter {
     // delta = -1 à l'emprunt, +1 au retour
     public void updateStock(Long id, int delta) {
         BookInfo book = getBook(id);
+        if (book.archived() == null) {
+            throw new BadGatewayException(
+                    "Réponse invalide reçue de book-service : état d'archivage absent pour le livre " + id);
+        }
+        if (book.archived()) {
+            throw new BusinessRuleException("Le livre " + id + " est archivé et ne peut pas être emprunté");
+        }
         Integer current = book.stock();
         if (current == null) {
             throw new BadGatewayException("Réponse invalide reçue de book-service pour le livre " + id);

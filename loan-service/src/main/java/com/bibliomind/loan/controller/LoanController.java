@@ -27,6 +27,8 @@ public class LoanController {
         this.loanService = loanService;
     }
 
+
+
     @PostMapping
     public ResponseEntity<LoanResponse> create(
             @RequestHeader("Idempotency-Key") String idempotencyKey,
@@ -41,6 +43,7 @@ public class LoanController {
         return ResponseEntity.ok(loanService.returnLoan(id));
     }
 
+
     @GetMapping
     public ResponseEntity<PageResponse<LoanDetailsResponse>> getAll(
             @RequestParam(defaultValue = "0") int page,
@@ -50,10 +53,16 @@ public class LoanController {
         return ResponseEntity.ok(PageResponse.from(loanService.getAll(pageable)));
     }
 
+    //V
     @GetMapping("/check")
     public ResponseEntity<LoanCheckResponse> check(@RequestParam Long userId,
                                                    @RequestParam Long bookId) {
         return ResponseEntity.ok(loanService.hasBorrowed(userId, bookId));
+    }
+
+    @GetMapping("/book/{bookId}/count")
+    public ResponseEntity<Long> countByBook(@PathVariable Long bookId) {
+        return ResponseEntity.ok(loanService.countByBook(bookId));
     }
 
     @GetMapping("/{id}/details")

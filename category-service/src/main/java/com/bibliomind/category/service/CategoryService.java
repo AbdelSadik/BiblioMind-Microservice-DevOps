@@ -3,11 +3,19 @@ package com.bibliomind.category.service;
 import com.bibliomind.category.dto.CategoryRequest;
 import com.bibliomind.category.dto.CategoryResponse;
 import com.bibliomind.category.entity.Category;
+import com.bibliomind.category.entity.CategoryIdempotencyRecord;
 import com.bibliomind.category.exception.DuplicateResourceException;
 import com.bibliomind.category.exception.ResourceNotFoundException;
 import com.bibliomind.category.repository.CategoryRepository;
+import com.bibliomind.category.repository.CategoryIdempotencyRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.LocalDateTime;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -15,12 +23,25 @@ import java.util.stream.Collectors;
 public class CategoryService {
 
     private final CategoryRepository categoryRepository;
+    private final CategoryIdempotencyRepository idempotencyRepository;
 
-    public CategoryService(CategoryRepository categoryRepository) {
+    public CategoryService(CategoryRepository categoryRepository,
+                           CategoryIdempotencyRepository idempotencyRepository) {
         this.categoryRepository = categoryRepository;
+        this.idempotencyRepository = idempotencyRepository;
     }
 
-    public CategoryResponse create(CategoryRequest request) {
+    @Transactional
+    public CategoryResponse create(String idempotencyKey, CategoryRequest request) {
+        String requestHash = hash(request);
+        var existing = idempotencyRepository.findByIdempotencyKey(idempotencyKey);
+        if (existing.isPresent()) {
+            if (!existing.get().getRequestHash().equals(requestHash)) {
+                throw new DuplicateResourceException(
+                        "Cette clé d'idempotence a déjà été utilisée pour une autre demande");
+            }
+            return findById(existing.get().getCategoryId());
+        }
         if (categoryRepository.existsByNameIgnoreCase(request.getName())) {
             throw new DuplicateResourceException(
                     "A category with the name '" + request.getName() + "' already exists");
@@ -28,7 +49,23 @@ public class CategoryService {
 
         Category category = mapToEntity(request);
         Category saved = categoryRepository.save(category);
+        CategoryIdempotencyRecord record = new CategoryIdempotencyRecord();
+        record.setIdempotencyKey(idempotencyKey);
+        record.setRequestHash(requestHash);
+        record.setCategoryId(saved.getId());
+        record.setCreatedAt(LocalDateTime.now());
+        idempotencyRepository.save(record);
         return mapToResponse(saved);
+    }
+
+    private String hash(CategoryRequest request) {
+        String content = String.valueOf(request.getName()) + "|" + request.getDescription();
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(content.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 indisponible", e);
+        }
     }
 
     public CategoryResponse findById(Long id) {
@@ -39,7 +76,7 @@ public class CategoryService {
     }
 
     public List<CategoryResponse> findAll() {
-        return categoryRepository.findAll()
+        return categoryRepository.findByArchivedFalse()
                 .stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
@@ -65,11 +102,21 @@ public class CategoryService {
     }
 
     public void delete(Long id) {
-        if (!categoryRepository.existsById(id)) {
-            throw new ResourceNotFoundException(
-                    "Category not found with id: " + id);
+        Category category = findCategory(id);
+        if (!category.isArchived()) {
+            category.setArchived(true);
+            category.setArchivedAt(LocalDateTime.now());
+            categoryRepository.save(category);
         }
-        categoryRepository.deleteById(id);
+    }
+
+    public void restore(Long id) {
+        Category category = findCategory(id);
+        if (category.isArchived()) {
+            category.setArchived(false);
+            category.setArchivedAt(null);
+            categoryRepository.save(category);
+        }
     }
 
     // --- Mapping methods (conversion in Service, never in Controller) ---
@@ -85,7 +132,15 @@ public class CategoryService {
         return new CategoryResponse(
                 category.getId(),
                 category.getName(),
-                category.getDescription()
+                category.getDescription(),
+                category.isArchived(),
+                category.getArchivedAt()
         );
+    }
+
+    private Category findCategory(Long id) {
+        return categoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Category not found with id: " + id));
     }
 }

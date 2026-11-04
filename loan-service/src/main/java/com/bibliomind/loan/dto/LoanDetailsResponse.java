@@ -1,4 +1,9 @@
 package com.bibliomind.loan.dto;
 
-public record LoanDetailsResponse(LoanResponse loan, BookInfo book) {
+import java.util.List;
+
+public record LoanDetailsResponse(LoanResponse loan, List<BookInfo> books) {
+    public BookInfo book() {
+        return books.isEmpty() ? null : books.getFirst();
+    }
 }

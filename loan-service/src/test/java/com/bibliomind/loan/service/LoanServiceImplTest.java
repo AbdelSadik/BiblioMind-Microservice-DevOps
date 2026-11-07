@@ -14,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -46,6 +47,9 @@ class LoanServiceImplTest {
     @Mock
     private BookServiceAdapter bookService;
 
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     @InjectMocks
     private LoanServiceImpl loanService;
 
@@ -66,9 +70,11 @@ class LoanServiceImplTest {
             return loan;
         });
 
-        loanService.create("request-1", new LoanRequest(12L, 7L));
+        when(bookService.getBook(7L)).thenReturn(book(7L));
 
-        verify(bookService, never()).getBook(7L);
+        loanService.create("request-1", new LoanRequest(12L, 7L, "user@example.com"));
+
+        verify(bookService).getBook(7L);
         verify(bookService).updateStock(7L, -1);
     }
 
@@ -86,7 +92,11 @@ class LoanServiceImplTest {
             return loan;
         });
 
-        loanService.create("request-many", new LoanRequest(12L, List.of(7L, 8L)));
+        when(bookService.getBook(7L)).thenReturn(book(7L));
+        when(bookService.getBook(8L)).thenReturn(book(8L));
+
+        loanService.create("request-many",
+                new LoanRequest(12L, List.of(7L, 8L), "user@example.com"));
 
         verify(bookService).updateStock(7L, -1);
         verify(bookService).updateStock(8L, -1);
@@ -97,7 +107,8 @@ class LoanServiceImplTest {
         when(idempotencyRepository.findByIdempotencyKey("request-duplicate")).thenReturn(Optional.empty());
 
         assertThrows(RuntimeException.class,
-                () -> loanService.create("request-duplicate", new LoanRequest(12L, List.of(7L, 7L))));
+                () -> loanService.create("request-duplicate",
+                        new LoanRequest(12L, List.of(7L, 7L), "user@example.com")));
 
         verify(bookService, never()).updateStock(anyLong(), anyInt());
     }
@@ -141,5 +152,10 @@ class LoanServiceImplTest {
         loan.setExpectedReturnDate(LocalDate.of(2026, 11, 16));
         loan.setStatus(LoanStatus.ONGOING);
         return loan;
+    }
+
+    private BookInfo book(Long id) {
+        return new BookInfo(id, "Book " + id, "Author", "ISBN-" + id,
+                "Description", 10.0, 4, true, false);
     }
 }

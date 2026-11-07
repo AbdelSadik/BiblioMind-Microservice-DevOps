@@ -6,10 +6,25 @@ v() { docker compose exec -T -e VAULT_TOKEN="$ROOT" vault vault "$@"; }
 
 v secrets enable -path=secret kv-v2 || true
 
-for app in category-service book-service loan-service review-service; do
-  v kv put secret/$app \
+# ==========================================
+# 1. Configuration PostgreSQL
+# ==========================================
+
+for app in category-service book-service loan-service review-service notification-service; do
+  v kv patch secret/$app \
     spring.datasource.username="$POSTGRES_USER" \
     spring.datasource.password="$POSTGRES_PASSWORD"
+done
+
+
+# ==========================================
+# 2. Configuration RabbitMQ
+# ==========================================
+
+for app in loan-service notification-service; do
+  v kv patch secret/$app \
+    spring.rabbitmq.username="$RABBITMQ_USER" \
+    spring.rabbitmq.password="$RABBITMQ_PASSWORD"
 done
 
 v policy write config-server - <<'EOF'
@@ -24,4 +39,3 @@ echo "Token en lecture seule enregistré dans .vault/config-server.token"
 
 
 
-#Créer le token pour accès à vault

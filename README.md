@@ -33,21 +33,21 @@ Le schéma ci-dessous indique les applications du système avec leurs noms et le
 
 Cliquez sur le nom d'une application pour accéder à sa documentation.
 
-| Application                                       | Type | Port | Jalon   | Statut   |
-|---------------------------------------------------|---|---|---------|----------|
-| [`eureka-server`](/eureka-server/README.md)       | Infrastructure | 8761 | 2       | Terminé  |
-| [`api-gateway`](/api-gateway/README.md)           | Infrastructure | 8080 | 2       | Terminé  |
-| [`config-server`](/config-server/README.md)       | Infrastructure | 8888 | 3       | Terminé  |
-| [`book-service`](/book-service/README.md)         | Service métier | 8081 | 1       | Terminé  |
-| `user-service`                                    | Service métier | 8082 | Reporté | Reporté  |
-| [`loan-service`](/loan-service/README.md)         | Service métier | 8083 | 1       | Terminé  |
-| [`category-service`](/category-service/README.md) | Service métier | 8084 | 1       | Terminé  |
-| [`review-service`](/review-service/README.md)     | Service métier | 8085 | 1       | Terminé  |
-| `sentiment-service`                               | Service métier (IA) | 8086 | À venir | À venir  |
-| `ai-assistant-service`                            | Service métier (IA) | 8087 | À venir | À venir  |
-| `notification-service`                            | Service métier | 8088 | 5       | En cours |
-| `stats-service`                                   | Service métier | 8089 | À venir | À venir  |
-| `payment-service`                                 | Service métier | 8090 | À venir | À venir  |
+| Application                                       | Type | Port | Jalon   | Statut  |
+|---------------------------------------------------|---|---|---------|---------|
+| [`eureka-server`](/eureka-server/README.md)       | Infrastructure | 8761 | 2       | Terminé |
+| [`api-gateway`](/api-gateway/README.md)           | Infrastructure | 8080 | 2       | Terminé |
+| [`config-server`](/config-server/README.md)       | Infrastructure | 8888 | 3       | Terminé |
+| [`book-service`](/book-service/README.md)         | Service métier | 8081 | 1       | Terminé |
+| `user-service`                                    | Service métier | 8082 | Reporté | Reporté |
+| [`loan-service`](/loan-service/README.md)         | Service métier | 8083 | 1       | Terminé |
+| [`category-service`](/category-service/README.md) | Service métier | 8084 | 1       | Terminé |
+| [`review-service`](/review-service/README.md)     | Service métier | 8085 | 1       | Terminé |
+| `sentiment-service`                               | Service métier (IA) | 8086 | À venir | À venir |
+| `ai-assistant-service`                            | Service métier (IA) | 8087 | À venir | À venir |
+| [`notification-service`](/notification-service/README.md) | Service métier | 8088 | 5       | Terminé       |
+| `stats-service`                                   | Service métier | 8089 | À venir | À venir |
+| `payment-service`                                 | Service métier | 8090 | À venir | À venir |
 
 ## 4. Stack technique
 
@@ -83,6 +83,7 @@ BiblioMind/
 ├── book-service/
 ├── loan-service/
 └── review-service/
+├── notification-service/
 └── docker-compose.yml
 ```
 
@@ -123,15 +124,15 @@ Le détail de chaque service (endpoints, modèle de données, base de données) 
 - Les fusions vers `master` sont faites par le responsable du projet, une fois les changements validés.
 - Chaque jalon est identifié par un **tag** posé sur `master`.
 
-| Jalon | Contenu                                                      | Tag    | Statut   |
-|-------|--------------------------------------------------------------|--------|----------|
-| 0     | Conception : description, diagramme de classes, architecture | `v0.0` | Terminé  |
-| 1     | Microservices fonctionnels simples                           | `v1.0` | Terminé  |
-| 2     | Eureka Server et API Gateway                                 | `v2.0` | Terminé  |
-| 3     | Config Server                                                | `v3.0` | Terminé  |
-| 4     | Communication Synchrone via OpenFeign                        | `v4.0` | Terminé  |
-| 5     | Communication Asynchrone RabbitMQ                            | `v5.0` | En cours |
-
+| Jalon | Contenu                                                      | Tag    | Statut  |
+|-------|--------------------------------------------------------------|--------|---------|
+| 0     | Conception : description, diagramme de classes, architecture | `v0.0` | Terminé |
+| 1     | Microservices fonctionnels simples                           | `v1.0` | Terminé |
+| 2     | Eureka Server et API Gateway                                 | `v2.0` | Terminé |
+| 3     | Config Server                                                | `v3.0` | Terminé |
+| 4     | Communication Synchrone via OpenFeign                        | `v4.0` | Terminé |
+| 5     | Communication Asynchrone RabbitMQ                            | `v5.0` | Terminé |
+| 6     | Résilience, gestion des erreurs et idempotence               | `v6.0` | À venir |
 
 ## 8. Équipe
 

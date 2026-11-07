@@ -57,4 +57,7 @@ public class Loan {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private LoanStatus status;
+
+    @Column(length = 150)
+    private String userEmail;
 }

@@ -1,7 +1,6 @@
 package com.bibliomind.loan.service;
 
 import com.bibliomind.loan.client.BookServiceAdapter;
-import com.bibliomind.loan.dto.BookInfo;
 import com.bibliomind.loan.dto.LoanCheckResponse;
 import com.bibliomind.loan.dto.LoanDetailsResponse;
 import com.bibliomind.loan.dto.LoanRequest;
@@ -28,7 +27,15 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
+
+import com.bibliomind.loan.messaging.LoanDomainEvent;
+import com.bibliomind.loan.messaging.LoanEventMessage;
+
+import org.springframework.context.ApplicationEventPublisher;
+import java.time.Instant;
+import java.util.UUID;
 
 @Service
 @RefreshScope
@@ -43,13 +50,17 @@ public class LoanServiceImpl implements LoanService {
     private final LoanRepository loanRepository;
     private final IdempotencyRepository idempotencyRepository;
     private final BookServiceAdapter bookService;
+    private final ApplicationEventPublisher eventPublisher;
+
 
     public LoanServiceImpl(LoanRepository loanRepository,
                            IdempotencyRepository idempotencyRepository,
-                           BookServiceAdapter bookService) {
+                           BookServiceAdapter bookService,
+                           ApplicationEventPublisher eventPublisher) {
         this.loanRepository = loanRepository;
         this.idempotencyRepository = idempotencyRepository;
         this.bookService = bookService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -78,7 +89,8 @@ public class LoanServiceImpl implements LoanService {
             }
         }
         long activeBooks = loanRepository.countDistinctBooksByUserIdAndStatus(
-                request.userId(), LoanStatus.ONGOING);
+                request.userId(), LoanStatus.ONGOING)
+                ;
         if (activeBooks + request.bookIds().size() > maxActivePerUser) {
             throw new BusinessRuleException("Limite de " + maxActivePerUser + " emprunts en cours atteinte pour cet adhérent");
         }
@@ -97,6 +109,7 @@ public class LoanServiceImpl implements LoanService {
         loan.setLoanDate(today);
         loan.setExpectedReturnDate(today.plusDays(loanDurationDays));
         loan.setStatus(LoanStatus.ONGOING);
+        loan.setUserEmail(request.userEmail());
         Loan saved = loanRepository.saveAndFlush(loan);
 
         IdempotencyRecord record = new IdempotencyRecord();
@@ -109,6 +122,23 @@ public class LoanServiceImpl implements LoanService {
         // 4. Le stock est vérifié puis ajusté par book-service ; un échec annule la transaction locale.
         request.bookIds().forEach(bookId -> bookService.updateStock(bookId, -1));
 
+        List<LoanEventMessage.BookInfo> books = request.bookIds()
+                .stream()
+                .map(bookId -> {
+                    var book = bookService.getBook(bookId);
+
+                    return new LoanEventMessage.BookInfo(
+                            bookId,
+                            book.title(),
+                            book.author(),
+                            book.isbn(),
+                            book.description(),
+                            book.price()
+                    );
+                })
+                .toList();
+
+        publishEvent("loan.created", saved, books);
         return toResponse(saved);
     }
 
@@ -125,7 +155,27 @@ public class LoanServiceImpl implements LoanService {
         loan.setStatus(LoanStatus.RETURNED);
         Loan saved = loanRepository.saveAndFlush(loan);
 
-        bookIds(saved).forEach(bookId -> bookService.updateStock(bookId, 1));
+
+        List<Long> ids = bookIds(saved);
+
+        ids.forEach(bookId -> bookService.updateStock(bookId, 1));
+
+        List<LoanEventMessage.BookInfo> books = ids.stream()
+                .map(bookId -> {
+                    var book = bookService.getBook(bookId);
+
+                    return new LoanEventMessage.BookInfo(
+                            bookId,
+                            book.title(),
+                            book.author(),
+                            book.isbn(),
+                            book.description(),
+                            book.price()
+                    );
+                })
+                .toList();
+
+        publishEvent("loan.returned", saved, books);
 
         return toResponse(saved);
     }
@@ -196,12 +246,13 @@ public class LoanServiceImpl implements LoanService {
     private String hash(LoanRequest request) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            String content = request.userId() + ":" + request.bookIds();
+            String content = request.userId() + ":" + request.bookIds() + ":" + request.userEmail();
             return HexFormat.of().formatHex(digest.digest(content.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
     }
+
 
     private Loan findOrThrow(Long id) {
         return loanRepository.findById(id)
@@ -231,4 +282,38 @@ public class LoanServiceImpl implements LoanService {
         }
         return loan.getItems().stream().map(LoanItem::getBookId).toList();
     }
+
+
+    private void publishEvent(
+            String type,
+            Loan loan,
+            List<LoanEventMessage.BookInfo> books
+    ) {
+        if (loan.getUserEmail() == null || loan.getUserEmail().isBlank()) {
+            return;
+        }
+
+        LoanEventMessage.Payload payload = new LoanEventMessage.Payload(
+                loan.getId(),
+                loan.getUserId(),
+                loan.getUserEmail(),
+                books,
+                String.valueOf(loan.getLoanDate()),
+                String.valueOf(loan.getExpectedReturnDate()),
+                loan.getActualReturnDate() == null
+                        ? null
+                        : loan.getActualReturnDate().toString()
+        );
+
+        LoanEventMessage message = new LoanEventMessage(
+                UUID.randomUUID().toString(),
+                type,
+                "1",
+                Instant.now().toString(),
+                payload
+        );
+
+        eventPublisher.publishEvent(new LoanDomainEvent(type, message));
+    }
+
 }

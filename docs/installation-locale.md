@@ -1,6 +1,6 @@
 # Installation locale de BiblioMind
 
-Ce guide permet à chaque membre de lancer l'infrastructure (PostgreSQL, Vault, Config Server) sur sa machine. Chacun a ses propres conteneurs et ses propres données.
+Ce guide permet à chaque membre de lancer l'infrastructure (PostgreSQL, Vault, RabbitMQ et Mailpit) sur sa machine. Chacun a ses propres conteneurs et ses propres données.
 
 ## 0. Cloner le dépôt de configuration (externe au projet)
 
@@ -34,15 +34,53 @@ Documents/programming/projets/
 
 
 
-## 1. Démarrer PostgreSQL et Vault
+## 1. Démarrer PostgreSQL, Vault, RabbitMQ et Mailpit
 
 ```bash
 cp .env.example .env        # laisser les mêmes champs, choisir un mot de passe
 docker compose up -d
-docker compose ps           # postgres doit être "healthy"
+docker compose ps           # postgres et rabbitmq doivent être "healthy"
 ```
 
-PostgreSQL est exposé sur le port **5433** de la machine. Les 4 bases (`categorydb`, `bookdb`, `loandb`, `reviewdb`) sont créées automatiquement au premier démarrage.
+PostgreSQL est exposé sur le port **5433** de la machine. Les 5 bases (`categorydb`, `bookdb`, `loandb`, `reviewdb`, `notificationdb`) sont créées automatiquement au premier démarrage.
+
+### Vérifier RabbitMQ
+
+RabbitMQ utilise les ports suivants :
+
+| Port | Utilisation |
+|---|---|
+| 5672 | Connexion AMQP utilisée par `loan-service` et `notification-service` |
+| 15672 | Interface de gestion RabbitMQ |
+
+Après `docker compose up -d`, vérifiez le conteneur et son healthcheck :
+
+```bash
+docker compose ps rabbitmq
+docker compose exec rabbitmq rabbitmq-diagnostics -q ping
+```
+
+Le résultat de la deuxième commande doit être `Ping succeeded`. L'interface de gestion est accessible à l'adresse http://localhost:15672 avec les valeurs `RABBITMQ_USER` et `RABBITMQ_PASSWORD` du fichier `.env`.
+
+Après le démarrage de `loan-service` et `notification-service`, vérifiez dans l'onglet **Exchanges** que l'exchange configuré pour les événements d'emprunt existe, puis dans **Queues and Streams** que la file de notification et sa DLQ sont présentes. Les noms exacts sont définis dans la configuration centralisée du service.
+
+### Vérifier Mailpit
+
+Mailpit fournit le serveur SMTP local et son interface de consultation :
+
+| Port | Utilisation |
+|---|---|
+| 1025 | Serveur SMTP utilisé par `notification-service` |
+| 8025 | Interface web de consultation des e-mails |
+
+Vérifiez que le conteneur est démarré :
+
+```bash
+docker compose ps mailpit
+docker compose logs --tail=50 mailpit
+```
+
+L'interface Mailpit est accessible à l'adresse http://localhost:8025. Aucun compte n'est nécessaire en environnement local.
 
 ## 2. Initialiser Vault (sans l'interface graphique)
 
@@ -76,7 +114,7 @@ CONFIG_GIT_USERNAME=AbdelSadik;CONFIG_GIT_TOKEN=ghp_GLhrs1g2Ru7gGsgccCf9eXiQmADY
 | `CONFIG_SERVER_PASSWORD` | Mot de passe du Config Server, identique pour toute l'équipe |
 | `VAULT_TOKEN` | Token Vault de votre machine, issu de `.vault/` (jamais le même pour deux personnes) |
 
-### Chaque autre application (eureka-server, api-gateway, category-service, book-service, loan-service, review-service)
+### Chaque autre application (eureka-server, api-gateway, category-service, book-service, loan-service, review-service, notification-service)
 
 ```
 CONFIG_SERVER_USER=bibliomind;CONFIG_SERVER_PASSWORD=bibliomind
@@ -87,7 +125,7 @@ CONFIG_SERVER_USER=bibliomind;CONFIG_SERVER_PASSWORD=bibliomind
 1. `docker compose up -d`, puis déverrouillage de Vault
 2. `config-server`
 3. `eureka-server`
-4. `category-service`, `book-service`, `loan-service`, `review-service`
+4. `category-service`, `book-service`, `loan-service`, `review-service`, `notification-service`
 5. `api-gateway`
 
 ## 5. Vérifications
@@ -98,6 +136,11 @@ CONFIG_SERVER_USER=bibliomind;CONFIG_SERVER_PASSWORD=bibliomind
 | `GET http://localhost:8888/book-service/default` avec Basic Auth | 200, avec les propriétés du dépôt et les secrets issus de Vault |
 | Même requête sans authentification | 401 |
 | Journaux d'un microservice | La configuration est récupérée depuis `http://localhost:8888` |
+| `docker compose exec rabbitmq rabbitmq-diagnostics -q ping` | `Ping succeeded` |
+| http://localhost:15672 | Interface RabbitMQ accessible |
+| Onglet **Queues and Streams** de RabbitMQ | File de notification et DLQ créées après le démarrage du service |
+| http://localhost:8025 | Interface Mailpit accessible |
+| Envoi d'un e-mail de test | Le message apparaît dans Mailpit |
 | `GET http://localhost:8080/books` (via la Gateway) | 200 |
 | http://localhost:8761 | Les applications sont en UP |
 
@@ -118,5 +161,8 @@ CONFIG_SERVER_USER=bibliomind;CONFIG_SERVER_PASSWORD=bibliomind
 | 401 au démarrage d'un microservice | `CONFIG_SERVER_USER` ou `CONFIG_SERVER_PASSWORD` absent ou différent |
 | Erreur Vault « sealed » | Relancer le déverrouillage (étape 2) |
 | Un service ne se connecte pas à PostgreSQL | Vérifier le port **5433** dans la configuration du service |
+| RabbitMQ n'est pas `healthy` | Vérifier `docker compose logs rabbitmq` et les variables `RABBITMQ_USER` / `RABBITMQ_PASSWORD` |
+| L'e-mail n'apparaît pas dans Mailpit | Vérifier que Mailpit écoute sur le port **1025** et que `spring.mail.host` / `spring.mail.port` sont configurés dans le Config Server |
+| La file de notification n'existe pas | Vérifier que RabbitMQ est démarré avant `notification-service` et consulter ses journaux |
 
 [Retour au README principal](/README.md)

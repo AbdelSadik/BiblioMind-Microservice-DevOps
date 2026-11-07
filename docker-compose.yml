@@ -17,6 +17,7 @@ services:
       timeout: 5s
       retries: 5
 
+
   vault:
     image: hashicorp/vault:1.17
     container_name: bibliomind-vault
@@ -32,13 +33,38 @@ services:
       - ./docker/vault/config:/vault/config
     command: server
 
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: bibliomind-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: bibliomind-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+
 volumes:
   postgres-data:
   vault-data:
+  rabbitmq-data:
 
 
 
 
-#Key 1 : pljvugIySsbwHhC8xa/TiAQCFQrG1Snyw3D6VZfE1UQ=
-
-#Initial root token : hvs.tgzmiQe4KXx6uSkKW8vIKb5y

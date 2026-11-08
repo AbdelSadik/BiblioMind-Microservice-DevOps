@@ -67,7 +67,7 @@ Idempotency-Key: resilience-test-002
 - Status: 503 Service Unavailable
 - Message: "Category service unavailable"
 - Après 3 tentatives (retry configuré)
-- Temps total: ~6 secondes (3 retry × 2s)
+- Temps total: ~3.5 secondes (500ms → 1s → 2s avec backoff exponentiel)
 
 **Logs à vérifier:**
 - 3 tentatives de connexion à category-service

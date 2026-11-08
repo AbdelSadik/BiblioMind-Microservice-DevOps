@@ -2,6 +2,7 @@ package com.bibliomind.loan.client;
 
 import com.bibliomind.loan.dto.BookInfo;
 import com.bibliomind.loan.exception.BadGatewayException;
+import com.bibliomind.loan.exception.BadRequestException;
 import com.bibliomind.loan.exception.BusinessRuleException;
 import com.bibliomind.loan.exception.ResourceNotFoundException;
 import com.bibliomind.loan.exception.ServiceUnavailableException;
@@ -96,6 +97,13 @@ class BookServiceAdapterTest {
         when(bookClient.getBook(7L)).thenThrow(feignError(401));
 
         assertThrows(BadGatewayException.class, () -> adapter.getBook(7L));
+    }
+
+    @Test
+    void mapsClientValidationErrorToBadRequest() {
+        when(bookClient.getBook(7L)).thenThrow(feignError(400));
+
+        assertThrows(BadRequestException.class, () -> adapter.getBook(7L));
     }
 
     @Test

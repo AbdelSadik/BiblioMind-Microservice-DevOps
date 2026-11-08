@@ -2,6 +2,12 @@
 
 Gestion des emprunts et des retours de livres.
 
+## Documentation de la résilience
+
+La gestion des indisponibilités de `book-service`, le Circuit Breaker,
+les retries, le mode dégradé et les scénarios de test Postman sont documentés
+dans [RESILIENCE.md](./RESILIENCE.md).
+
 ## Fiche technique
 
 | Élément | Valeur |
@@ -71,7 +77,9 @@ Chaque élément de `content` contient l'emprunt dans `loan` et les informations
 				"price": 19.99,
 				"stock": 3,
 				"available": true
-			}]
+			}],
+			"degraded": false,
+			"message": null
 		}
 	],
 	"page": 0,
@@ -113,6 +121,12 @@ les livres séquentiellement et restitue tous les livres lors du retour.
 
 ## Dépendances
 
-Le service utilise OpenFeign pour communiquer de façon synchrone avec `book-service`. Chaque emprunt présent dans une page déclenche un appel de lecture du livre ; la taille maximale de 50 limite le nombre d'appels par réponse. Si un livre ne peut pas être récupéré, la réponse de la liste peut échouer avec `404`, `502` ou `503`.
+Le service utilise OpenFeign pour communiquer de façon synchrone avec `book-service`. Chaque emprunt présent dans une page déclenche un appel de lecture du livre ; la taille maximale de 50 limite le nombre d'appels par réponse. Un livre inexistant peut produire `404` ; une réponse invalide peut produire `502`. Une indisponibilité temporaire de `book-service` est signalée en mode dégradé pour les consultations enrichies.
+
+Lorsque `book-service` est temporairement indisponible pendant une consultation enrichie,
+la réponse reste disponible avec `degraded: true`, un tableau `books` vide et un message explicatif.
+Les erreurs 4xx de `book-service` ne sont pas considérées comme des indisponibilités.
+Le retry automatique n'est pas appliqué aux mises à jour de stock, car une écriture distante
+pourrait avoir réussi malgré une réponse réseau perdue.
 
 [Retour au README principal](/README.md)

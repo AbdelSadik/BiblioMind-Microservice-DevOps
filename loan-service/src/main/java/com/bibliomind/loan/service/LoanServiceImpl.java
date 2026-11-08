@@ -1,10 +1,7 @@
 package com.bibliomind.loan.service;
 
 import com.bibliomind.loan.client.BookServiceAdapter;
-import com.bibliomind.loan.dto.LoanCheckResponse;
-import com.bibliomind.loan.dto.LoanDetailsResponse;
-import com.bibliomind.loan.dto.LoanRequest;
-import com.bibliomind.loan.dto.LoanResponse;
+import com.bibliomind.loan.dto.*;
 import com.bibliomind.loan.entity.IdempotencyRecord;
 import com.bibliomind.loan.entity.Loan;
 import com.bibliomind.loan.entity.LoanItem;
@@ -12,8 +9,10 @@ import com.bibliomind.loan.entity.LoanStatus;
 import com.bibliomind.loan.exception.BadRequestException;
 import com.bibliomind.loan.exception.BusinessRuleException;
 import com.bibliomind.loan.exception.ResourceNotFoundException;
+import com.bibliomind.loan.exception.ServiceUnavailableException;
 import com.bibliomind.loan.repository.IdempotencyRepository;
 import com.bibliomind.loan.repository.LoanRepository;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.beans.factory.annotation.Value;
@@ -272,8 +271,31 @@ public class LoanServiceImpl implements LoanService {
     }
 
     private LoanDetailsResponse toDetailsResponse(Loan loan) {
-        return new LoanDetailsResponse(toResponse(loan),
-                bookIds(loan).stream().map(bookService::getBook).toList());
+
+        LoanResponse loanResponse = toResponse(loan);
+
+        try {
+            List<BookInfo> books = bookIds(loan)
+                    .stream()
+                    .map(bookService::getBook)
+                    .toList();
+
+            return new LoanDetailsResponse(
+                    loanResponse,
+                    books,
+                    false,
+                    null
+            );
+
+        } catch (ServiceUnavailableException | CallNotPermittedException e) {
+
+            return new LoanDetailsResponse(
+                    loanResponse,
+                    List.of(),
+                    true,
+                    "Informations des livres indisponibles : book-service ne répond pas"
+            );
+        }
     }
 
     private java.util.List<Long> bookIds(Loan loan) {

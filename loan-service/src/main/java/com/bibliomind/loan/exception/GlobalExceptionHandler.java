@@ -1,5 +1,6 @@
 package com.bibliomind.loan.exception;
 
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -44,6 +45,14 @@ public class GlobalExceptionHandler {
                 .map(e -> new ErrorResponse.FieldErrorDetail(e.getField(), e.getDefaultMessage()))
                 .toList();
         return build(HttpStatus.BAD_REQUEST, "Données invalides", request, details);
+    }
+
+    @ExceptionHandler(CallNotPermittedException.class)
+    public ResponseEntity<ErrorResponse> handleCircuitOpen(CallNotPermittedException ex,
+                                                           HttpServletRequest request) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE,
+                "Le service book-service est temporairement indisponible (circuit ouvert)",
+                request, List.of());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

@@ -7,9 +7,13 @@ import com.bibliomind.loan.exception.BusinessRuleException;
 import com.bibliomind.loan.exception.ResourceNotFoundException;
 import com.bibliomind.loan.exception.ServiceUnavailableException;
 import feign.FeignException;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import io.github.resilience4j.retry.annotation.Retry;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 @Component
+@Slf4j
 public class BookServiceAdapter {
 
     private static final String UNAVAILABLE = "Le service book-service est indisponible";
@@ -20,6 +24,8 @@ public class BookServiceAdapter {
         this.bookClient = bookClient;
     }
 
+    @CircuitBreaker(name = "bookService")
+    @Retry(name = "bookService")
     public BookInfo getBook(Long id) {
         try {
             BookInfo book = bookClient.getBook(id);
@@ -27,12 +33,15 @@ public class BookServiceAdapter {
                 throw new ResourceNotFoundException("Livre introuvable avec l'id " + id);
             }
             return book;
+        } catch (FeignException.NotFound e) {
+            throw new ResourceNotFoundException("Livre introuvable avec l'id " + id);
         } catch (FeignException e) {
+            log.warn("Appel getBook({}) vers book-service en échec : {}", id, e.getClass().getSimpleName());
             throw translate(e, id, false);
         }
     }
 
-    // delta = -1 à l'emprunt, +1 au retour
+    @CircuitBreaker(name = "bookService")
     public void updateStock(Long id, int delta) {
         BookInfo book = getBook(id);
         if (book.archived() == null) {

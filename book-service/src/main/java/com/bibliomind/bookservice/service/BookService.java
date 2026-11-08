@@ -52,6 +52,17 @@ public class BookService {
 
     @Transactional
     public BookResponse addBook(String idempotencyKey, BookRequest bookRequest) {
+        // Sans clé d'idempotence : création normale avec vérification ISBN unique
+        if (idempotencyKey == null) {
+            return addBookWithoutIdempotency(bookRequest);
+        }
+
+        // Avec clé d'idempotence : logique d'idempotence
+        return addBookWithIdempotency(idempotencyKey, bookRequest);
+    }
+
+    @Transactional
+    private BookResponse addBookWithIdempotency(String idempotencyKey, BookRequest bookRequest) {
         String requestHash = hash(bookRequest);
         var existing = idempotencyRepository.findByIdempotencyKey(idempotencyKey);
         if (existing.isPresent()) {
@@ -85,6 +96,28 @@ public class BookService {
         record.setBookId(savedBook.getId());
         record.setCreatedAt(java.time.LocalDateTime.now());
         idempotencyRepository.saveAndFlush(record);
+        return mapToResponse(savedBook);
+    }
+
+    @Transactional
+    private BookResponse addBookWithoutIdempotency(BookRequest bookRequest) {
+        if (bookRepository.existsByIsbn(bookRequest.getIsbn())) {
+            throw new DuplicateResourceException(
+                    "Un livre avec l'ISBN '" + bookRequest.getIsbn() + "' existe déjà");
+        }
+        verifyCategoryExists(bookRequest.getCategoryId());
+
+        Book book = new Book();
+        book.setTitle(bookRequest.getTitle());
+        book.setAuthor(bookRequest.getAuthor());
+        book.setIsbn(bookRequest.getIsbn());
+        book.setDescription(bookRequest.getDescription());
+        book.setPrice(bookRequest.getPrice());
+        book.setStock(bookRequest.getStock());
+        book.setAvailable(bookRequest.getAvailable());
+        book.setCategoryId(bookRequest.getCategoryId());
+
+        Book savedBook = bookRepository.save(book);
         return mapToResponse(savedBook);
     }
 

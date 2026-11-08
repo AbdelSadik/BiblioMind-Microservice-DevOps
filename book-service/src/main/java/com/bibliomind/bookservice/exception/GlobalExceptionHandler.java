@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import jakarta.servlet.http.HttpServletRequest;
 
+import io.github.resilience4j.circuitbreaker.CircuitBreakerOpenException;
+
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
@@ -57,6 +59,17 @@ public class GlobalExceptionHandler {
         errorResponse.put("error", "Service Unavailable");
         errorResponse.put("message", ex.getMessage());
         errorResponse.put("path", "/books/{id}/details");
+
+        return new ResponseEntity<>(errorResponse, HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    @ExceptionHandler(CircuitBreakerOpenException.class)
+    public ResponseEntity<Map<String, Object>> handleCircuitBreakerOpen(CircuitBreakerOpenException ex, HttpServletRequest request) {
+        Map<String, Object> errorResponse = new HashMap<>();
+        errorResponse.put("timestamp", LocalDateTime.now());
+        errorResponse.put("status", HttpStatus.SERVICE_UNAVAILABLE.value());
+        errorResponse.put("error", "Service Unavailable");
+        errorResponse.put("message", "Circuit breaker est ouvert - category service temporairement indisponible");
+        errorResponse.put("path", request.getRequestURI());
 
         return new ResponseEntity<>(errorResponse, HttpStatus.SERVICE_UNAVAILABLE);
     }

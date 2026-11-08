@@ -35,18 +35,17 @@ public class BookController {
     @Operation(summary = "Create a new book", description = "Add a new book to the library")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "201", description = "Book created successfully"),
-        @ApiResponse(responseCode = "400", description = "Invalid input")
+        @ApiResponse(responseCode = "400", description = "Invalid input"),
+        @ApiResponse(responseCode = "409", description = "Duplicate ISBN or idempotency key conflict")
     })
     public ResponseEntity<BookResponse> addBook(
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody BookRequest bookRequest) {
-        if (idempotencyKey == null || idempotencyKey.isBlank()) {
-            throw new IllegalArgumentException("L'en-tête Idempotency-Key est obligatoire");
-        }
-        if (idempotencyKey.trim().length() > 255) {
+        String trimmedKey = (idempotencyKey != null && !idempotencyKey.isBlank()) ? idempotencyKey.trim() : null;
+        if (trimmedKey != null && trimmedKey.length() > 255) {
             throw new IllegalArgumentException("L'en-tête Idempotency-Key ne doit pas dépasser 255 caractères");
         }
-        BookResponse bookResponse = bookService.addBook(idempotencyKey.trim(), bookRequest);
+        BookResponse bookResponse = bookService.addBook(trimmedKey, bookRequest);
         return new ResponseEntity<>(bookResponse, HttpStatus.CREATED);
     }
 

@@ -1,0 +1,320 @@
+{
+  "info": {
+    "name": "Resilience Tests - Book Service (Jalon 06)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Actuator - Circuit Breakers",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8081/actuator/circuitbreakers",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8081",
+          "path": ["actuator", "circuitbreakers"]
+        }
+      }
+    },
+    {
+      "name": "Actuator - Circuit Breaker Details",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8081/actuator/circuitbreakers/categoryService",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8081",
+          "path": ["actuator", "circuitbreakers", "categoryService"]
+        }
+      }
+    },
+    {
+      "name": "Actuator - Retries",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8081/actuator/retries",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8081",
+          "path": ["actuator", "retries"]
+        }
+      }
+    },
+    {
+      "name": "Actuator - Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8081/actuator/health",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8081",
+          "path": ["actuator", "health"]
+        }
+      }
+    },
+    {
+      "name": "Scénario 1 - Normal (Category-service actif)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "resilience-test-001"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Test Résilience Normal\",\n  \"author\": \"Auteur Test\",\n  \"isbn\": \"ISBN-RESILIENCE-001\",\n  \"description\": \"Livre pour test résilience - scénario normal\",\n  \"price\": 29.99,\n  \"stock\": 5,\n  \"available\": true,\n  \"categoryId\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "http://localhost:8081/books",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8081",
+          "path": ["books"]
+        }
+      }
+    },
+    {
+      "name": "Scénario 2 - Retry (Category-service arrêté)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "resilience-test-002"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Test Résilience Retry\",\n  \"author\": \"Auteur Test\",\n  \"isbn\": \"ISBN-RESILIENCE-002\",\n  \"description\": \"Livre pour test résilience - scénario retry\",\n  \"price\": 29.99,\n  \"stock\": 5,\n  \"available\": true,\n  \"categoryId\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "http://localhost:8081/books",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8081",
+          "path": ["books"]
+        }
+      }
+    },
+    {
+      "name": "Scénario 3 - Circuit Ouvert (Après échecs)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "resilience-test-003"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Test Circuit Ouvert\",\n  \"author\": \"Auteur Test\",\n  \"isbn\": \"ISBN-RESILIENCE-003\",\n  \"description\": \"Livre pour test résilience - circuit ouvert\",\n  \"price\": 29.99,\n  \"stock\": 5,\n  \"available\": true,\n  \"categoryId\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "http://localhost:8081/books",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8081",
+          "path": ["books"]
+        }
+      }
+    },
+    {
+      "name": "Scénario 4 - Reprise (Après redémarrage category-service)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "resilience-test-004"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Test Reprise Service\",\n  \"author\": \"Auteur Test\",\n  \"isbn\": \"ISBN-RESILIENCE-004\",\n  \"description\": \"Livre pour test résilience - reprise\",\n  \"price\": 29.99,\n  \"stock\": 5,\n  \"available\": true,\n  \"categoryId\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "http://localhost:8081/books",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8081",
+          "path": ["books"]
+        }
+      }
+    },
+    {
+      "name": "Scénario 5 - Catégorie inexistante (404 no retry)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "resilience-test-005"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Test Catégorie Inexistante\",\n  \"author\": \"Auteur Test\",\n  \"isbn\": \"ISBN-RESILIENCE-005\",\n  \"description\": \"Livre pour test résilience - catégorie inexistante\",\n  \"price\": 29.99,\n  \"stock\": 5,\n  \"available\": true,\n  \"categoryId\": 99999\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "http://localhost:8081/books",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8081",
+          "path": ["books"]
+        }
+      }
+    },
+    {
+      "name": "Scénario 6a - Idempotency (Première requête)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "resilience-test-006"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Test Idempotency\",\n  \"author\": \"Auteur Test\",\n  \"isbn\": \"ISBN-RESILIENCE-006\",\n  \"description\": \"Livre pour test idempotency\",\n  \"price\": 29.99,\n  \"stock\": 5,\n  \"available\": true,\n  \"categoryId\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "http://localhost:8081/books",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8081",
+          "path": ["books"]
+        }
+      }
+    },
+    {
+      "name": "Scénario 6b - Idempotency (Rejeu même clé même corps)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "resilience-test-006"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Test Idempotency\",\n  \"author\": \"Auteur Test\",\n  \"isbn\": \"ISBN-RESILIENCE-006\",\n  \"description\": \"Livre pour test idempotency\",\n  \"price\": 29.99,\n  \"stock\": 5,\n  \"available\": true,\n  \"categoryId\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "http://localhost:8081/books",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8081",
+          "path": ["books"]
+        }
+      }
+    },
+    {
+      "name": "Scénario 6c - Idempotency (Même clé corps différent)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "resilience-test-006"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Test Idempotency Modifié\",\n  \"author\": \"Auteur Test\",\n  \"isbn\": \"ISBN-RESILIENCE-006\",\n  \"description\": \"Livre pour test idempotency modifié\",\n  \"price\": 39.99,\n  \"stock\": 10,\n  \"available\": true,\n  \"categoryId\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "http://localhost:8081/books",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8081",
+          "path": ["books"]
+        }
+      }
+    }
+  ]
+}

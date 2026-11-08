@@ -6,7 +6,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
-import io.github.resilience4j.timelimiter.annotation.TimeLimiter;
 
 @FeignClient(name = "category-service")
 public interface CategoryClient {
@@ -14,7 +13,8 @@ public interface CategoryClient {
     @GetMapping("/categories/{id}")
     @CircuitBreaker(name = "categoryService", fallbackMethod = "categoryFallback")
     @Retry(name = "categoryService")
-    @TimeLimiter(name = "categoryService")
+    CategoryDTO getCategoryById(@PathVariable("id") Long id);
+
     default CategoryDTO categoryFallback(Long id, Exception e) {
         throw new CategoryServiceUnavailableException("Category service unavailable");
     }

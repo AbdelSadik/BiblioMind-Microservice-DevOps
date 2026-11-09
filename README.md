@@ -29,6 +29,10 @@ Le schéma ci-dessous indique les applications du système avec leurs noms et le
 
 ![Architecture du système](docs/images/architecture.png)
 
+
+![Communication Asynchrone via RabbitMQ](docs/images/Communication-Async.png)
+
+
 ### Applications et ports
 
 Cliquez sur le nom d'une application pour accéder à sa documentation.

@@ -2,6 +2,12 @@
 
 Gestion du catalogue de livres et de leur stock.
 
+## Documentation de la résilience
+
+La gestion des indisponibilités de `book-service`, le Circuit Breaker,
+les retries, le mode dégradé et les scénarios de test Postman sont documentés
+dans [RESILIENCE.md](./RESILIENCE-TEST.md).
+
 ## Fiche technique
 
 | Élément | Valeur |

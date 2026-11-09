@@ -1,6 +1,6 @@
 package com.bibliomind.bookservice.service;
 
-import com.bibliomind.bookservice.client.CategoryClient;
+import com.bibliomind.bookservice.client.CategoryLookup;
 import com.bibliomind.bookservice.client.LoanClient;
 import com.bibliomind.bookservice.client.ReviewClient;
 import com.bibliomind.bookservice.dto.BookPageResponse;
@@ -35,16 +35,16 @@ import java.util.stream.Collectors;
 public class BookService {
 
     private final BookRepository bookRepository;
-    private final CategoryClient categoryClient;
+    private final CategoryLookup categoryLookup;
     private final BookIdempotencyRepository idempotencyRepository;
     private final ReviewClient reviewClient;
     private final LoanClient loanClient;
 
-    public BookService(BookRepository bookRepository, CategoryClient categoryClient,
+    public BookService(BookRepository bookRepository, CategoryLookup categoryLookup,
                        BookIdempotencyRepository idempotencyRepository,
                        ReviewClient reviewClient, LoanClient loanClient) {
         this.bookRepository = bookRepository;
-        this.categoryClient = categoryClient;
+        this.categoryLookup = categoryLookup;
         this.idempotencyRepository = idempotencyRepository;
         this.reviewClient = reviewClient;
         this.loanClient = loanClient;
@@ -142,7 +142,7 @@ public class BookService {
         return bookRepository.findById(id)
                 .map(book -> {
                     try {
-                        CategoryDTO category = categoryClient.getCategoryById(book.getCategoryId());
+                        CategoryDTO category = categoryLookup.getCategory(book.getCategoryId());
                         BookDetailsResponse response = mapToDetailsResponse(book, category);
                         response.setReviews(reviewClient.getReviewsByBook(id));
                         response.setLoanCount(loanClient.countByBook(id));
@@ -260,7 +260,7 @@ public class BookService {
 
     private void verifyCategoryExists(Long categoryId) {
         try {
-            CategoryDTO category = categoryClient.getCategoryById(categoryId);
+            CategoryDTO category = categoryLookup.getCategory(categoryId);
             if (category == null) {
                 throw new CategoryNotFoundException("Category not found with id " + categoryId);
             }

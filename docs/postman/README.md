@@ -80,4 +80,48 @@ lorsqu'ils sont présents.
 }
 ```
 
+## Cache des catégories dans book-service
+
+`book-service` utilise un cache Caffeine pour les catégories récupérées depuis
+`category-service`. Les appels passent par `CategoryLookup.getCategory(categoryId)`.
+Le premier appel pour un identifiant donné appelle `category-service` ; les appels
+suivants réutilisent la valeur mise en cache pendant sa durée de vie.
+
+La configuration centralisée de `book-service` définit :
+
+```yaml
+spring:
+  cache:
+    type: caffeine
+    cache-names:
+      - categories
+    caffeine:
+      spec: maximumSize=1000,expireAfterWrite=10m
+```
+
+### Vérification classique avec Postman
+
+1. Démarrer `category-service` et `book-service`.
+2. Appeler deux fois le même endpoint de détails :
+
+   ```http
+   GET {{baseUrl}}/books/{bookId}/details
+   ```
+
+3. Vérifier dans les logs de `book-service` que le message suivant apparaît
+   uniquement lors du premier appel :
+
+   ```text
+   Cache miss : appel de category-service pour la catégorie {categoryId}
+   ```
+
+4. Arrêter `category-service`.
+5. Réappeler le même endpoint avant l'expiration des 10 minutes.
+
+La catégorie déjà chargée doit encore être servie depuis le cache. Une nouvelle
+catégorie non présente en cache échouera avec `503 Service Unavailable` si
+`category-service` reste indisponible.
+
+Après 10 minutes, l'entrée expire et le prochain appel tente à nouveau de joindre
+`category-service`.
 

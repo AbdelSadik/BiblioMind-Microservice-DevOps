@@ -36,6 +36,14 @@
     {
       "key": "reviewId",
       "value": ""
+    },
+    {
+      "key": "reviewDirectUrl",
+      "value": "http://localhost:8085"
+    },
+    {
+      "key": "failKey",
+      "value": ""
     }
   ],
   "item": [
@@ -386,7 +394,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Statut 200', function () { pm.response.to.have.status(200); });"
+                  "pm.test('Statut 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('degraded = false', function () { pm.expect(pm.response.json().degraded).to.eql(false); });"
                 ]
               }
             }
@@ -480,6 +489,249 @@
               "raw": "{\n  \"userId\": \"{{userId2}}\",\n  \"bookId\": \"{{bookId}}\",\n  \"rating\": 4,\n  \"comment\": \"Très bon livre\"\n}"
             }
           }
+        },
+        {
+          "name": "Jalon 6 - Résilience (Resilience4j)",
+          "description": "Scénarios 8 à 12 du guide. Les appels métier passent par la Gateway (baseUrl). L'état des circuits se lit directement sur review-service (reviewDirectUrl) via Actuator. Pour jouer les pannes, arrêter le service concerné (IntelliJ) puis rejouer la requête indiquée.",
+          "item": [
+            {
+              "name": "S11 - loan-service arrêté : POST /reviews (503, message loan-service)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('failKey', pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Statut 503', function () { pm.response.to.have.status(503); });",
+                      "pm.test('Message nomme loan-service', function () { pm.expect(pm.response.json().message).to.include('loan-service'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{failKey}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/reviews",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "reviews"
+                  ]
+                },
+                "description": "Arrêter loan-service (book-service doit tourner). 503 après 3 tentatives (visibles dans les journaux). Aucun avis créé. userId2 ne doit pas avoir d'avis sur ce livre.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"userId\": \"{{userId2}}\",\n  \"bookId\": \"{{bookId}}\",\n  \"rating\": 4,\n  \"comment\": \"Avis jalon 6\"\n}"
+                }
+              }
+            },
+            {
+              "name": "S11 - Rejouer plusieurs fois pour ouvrir le circuit loanService (503)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Statut 503', function () { pm.response.to.have.status(503); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/reviews",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "reviews"
+                  ]
+                },
+                "description": "À rejouer 2 à 3 fois pendant la panne : les 503 deviennent immédiats « circuit ouvert ».",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"userId\": \"{{userId2}}\",\n  \"bookId\": \"{{bookId}}\",\n  \"rating\": 4,\n  \"comment\": \"Avis jalon 6\"\n}"
+                }
+              }
+            },
+            {
+              "name": "S11 - État des circuits (Actuator direct)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Statut 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{reviewDirectUrl}}/actuator/circuitbreakers",
+                  "host": [
+                    "{{reviewDirectUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "circuitbreakers"
+                  ]
+                },
+                "description": "À lire après la panne : loanService OPEN, bookService CLOSED (circuits indépendants). Faire une capture."
+              }
+            },
+            {
+              "name": "S9 - Reprise : même clé après redémarrage de loan-service (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Statut 201', function () { pm.response.to.have.status(201); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{failKey}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/reviews",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "reviews"
+                  ]
+                },
+                "description": "Relancer loan-service, attendre 10 s (HALF_OPEN puis CLOSED), rejouer avec la même clé : l'échec précédent n'a pas consommé la clé. Un emprunt doit exister pour userId2 et bookId.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"userId\": \"{{userId2}}\",\n  \"bookId\": \"{{bookId}}\",\n  \"rating\": 4,\n  \"comment\": \"Avis jalon 6\"\n}"
+                }
+              }
+            },
+            {
+              "name": "S8 - Rejeu pendant la panne : clé déjà traitée avec succès (201, sans appel distant)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Statut 201', function () { pm.response.to.have.status(201); });",
+                      "pm.test('Même id que la 1re réponse', function () { pm.expect(String(pm.response.json().id)).to.eql(String(pm.collectionVariables.get('reviewId'))); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{idempotencyKey}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/reviews",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "reviews"
+                  ]
+                },
+                "description": "Jouer d'abord « Avis valide après un emprunt (201) », puis arrêter book-service et loan-service et rejouer avec la même clé : même réponse, aucun appel distant.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"bookId\": \"{{bookId}}\",\n  \"rating\": 4,\n  \"comment\": \"Très bon livre\"\n}"
+                }
+              }
+            },
+            {
+              "name": "S10 - Résumé dégradé : book-service arrêté (200, degraded)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Statut 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('degraded = true', function () { pm.expect(pm.response.json().degraded).to.eql(true); });",
+                      "pm.test('bloc livre vide', function () { pm.expect(pm.response.json().book).to.eql(null); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/reviews/book/{{bookId}}/summary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "reviews",
+                    "book",
+                    "{{bookId}}",
+                    "summary"
+                  ]
+                },
+                "description": "Arrêter book-service. 200 avec degraded=true et book=null ; note moyenne et nombre d'avis restent affichés."
+              }
+            }
+          ]
         }
       ]
     }

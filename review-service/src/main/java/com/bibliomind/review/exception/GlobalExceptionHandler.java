@@ -1,5 +1,7 @@
 package com.bibliomind.review.exception;
 
+import com.bibliomind.review.client.RemoteServices;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -34,6 +36,15 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleServiceUnavailable(ServiceUnavailableException ex,
                                                                   HttpServletRequest request) {
         return build(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request);
+    }
+
+    // Circuit ouvert : échec immédiat, sans appel au service distant
+    @ExceptionHandler(CallNotPermittedException.class)
+    public ResponseEntity<ErrorResponse> handleCircuitOpen(CallNotPermittedException ex,
+                                                           HttpServletRequest request) {
+        String service = remoteServiceName(ex.getCausingCircuitBreakerName());
+        return build(HttpStatus.SERVICE_UNAVAILABLE,
+                "Le service " + service + " est indisponible (circuit ouvert)", request);
     }
 
     @ExceptionHandler(InvalidRequestException.class)
@@ -74,6 +85,16 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
                                                             HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST, "Paramètre invalide : " + ex.getName(), request);
+    }
+
+    private String remoteServiceName(String circuitName) {
+        if (RemoteServices.BOOK_CIRCUIT.equals(circuitName)) {
+            return RemoteServices.BOOK_SERVICE;
+        }
+        if (RemoteServices.LOAN_CIRCUIT.equals(circuitName)) {
+            return RemoteServices.LOAN_SERVICE;
+        }
+        return circuitName == null ? "distant" : circuitName;
     }
 
     private ResponseEntity<ErrorResponse> build(HttpStatus status, String message, HttpServletRequest request) {

@@ -6,18 +6,18 @@ Gestion du catalogue de livres et de leur stock.
 
 La gestion des indisponibilités de `book-service`, le Circuit Breaker,
 les retries, le mode dégradé et les scénarios de test Postman sont documentés
-dans [RESILIENCE.md](./RESILIENCE-TEST.md).
+dans [RESILIENCE-TEST.md](./RESILIENCE-TEST.md).
 
 ## Fiche technique
 
-| Élément | Valeur |
-|---|---|
-| Port | 8081 |
-| Nom d'application | `book-service` |
+| Élément | Valeur                    |
+|---|---------------------------|
+| Port | 8081                      |
+| Nom d'application | `book-service`            |
 | Base de données | PostgreSQL, base `bookdb` |
-| Jalon | 1 |
-| Statut | Terminé |
-| Responsable | À compléter |
+| Jalon | 1                         |
+| Statut | Terminé                   |
+| Responsable | Ilyass Mahfouf            |
 
 ## Endpoints
 

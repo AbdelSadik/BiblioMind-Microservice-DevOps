@@ -1,0 +1,1597 @@
+{
+  "info": {
+    "_postman_id": "e4873ee7-d2d3-4bd4-9117-ff51cb7845a9",
+    "name": "Tests Postman (Jalon 06)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "32939602",
+    "_collection_link": "https://go.postman.co/collection/32939602-e4873ee7-d2d3-4bd4-9117-ff51cb7845a9?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "00 - Gateway",
+      "item": [
+        {
+          "name": "Vérifier la Gateway avant les tests",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  ""
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/gateway/routes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "gateway",
+                "routes"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "01 - Categories",
+      "item": [
+        {
+          "name": "Add Catégorie",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "key-001"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Science Postman aaa2\",\n  \"description\": \"Catégorie créée pour les tests 2aaa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Lister les catégories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Categorie by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/categories/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories",
+                "2"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Archiver la catégorie",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/categories/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories",
+                "2"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Modifier catégories",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Catégorie modifiée\",\n  \"description\": \"Description mise à jour depuis la Gateway\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/categories/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories",
+                "2"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Annuler archivage catégorie",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/categories/2/restore",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories",
+                "2",
+                "restore"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 - Books",
+      "item": [
+        {
+          "name": "Créer un livre actif",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "book-create-00763"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Test Loan\",\n  \"author\": \"Auteur Test\",\n  \"isbn\": \"ISBN-POSTMAN-99922\",\n  \"description\": \"Livre utilisé pour les tests d'emprunt et d'avis\",\n  \"price\": 25.5,\n  \"stock\": 3,\n  \"available\": true,\n  \"categoryId\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/books",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Lire le livre Actif/Inactif",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/books/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "2"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Archiver le livre",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/books/8",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "8"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Détails livre",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/books/9/details",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "9",
+                "details"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Tous les livres",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/books?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Total loans",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/loans/book/1/count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loans",
+                "book",
+                "1",
+                "count"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Annuler archivage",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/books/8/restore",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "8",
+                "restore"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Modifier Stock",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/books/1/stock?quantity=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "1",
+                "stock"
+              ],
+              "query": [
+                {
+                  "key": "quantity",
+                  "value": "100"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Modifier livre",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Livre 2\",\n  \"author\": \"Auteur 2\",\n  \"isbn\": \"ISBN-POSTMAN-2\",\n  \"description\": \"Livre utilisé pour les tests d'emprunt et d'avis\",\n  \"price\": 25.5,\n  \"stock\": 3,\n  \"available\": true,\n  \"categoryId\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/books/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Rechercher par titre",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/books/search/title?title=2&page=1&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "search",
+                "title"
+              ],
+              "query": [
+                {
+                  "key": "title",
+                  "value": "2"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Rechercher par auteur",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/books/search/author?author=Martin&page=1&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "search",
+                "author"
+              ],
+              "query": [
+                {
+                  "key": "author",
+                  "value": "Martin"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Rechercher par titre ou auteur",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/books/search?title=Java&author=Martin&page=1&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "title",
+                  "value": "Java"
+                },
+                {
+                  "key": "author",
+                  "value": "Martin"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 - Loans",
+      "item": [
+        {
+          "name": "Détails by user",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/loans/user/1001",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loans",
+                "user",
+                "1001"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Vérifier qu’aucun emprunt n’existe encore",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/loans/check?userId=1001&bookId=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loans",
+                "check"
+              ],
+              "query": [
+                {
+                  "key": "userId",
+                  "value": "1001"
+                },
+                {
+                  "key": "bookId",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Créer un emprunt valide",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "key-5437"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": 1020,\n  \"bookIds\": [2],\n  \"userEmail\":\"adnanme@gmail.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/loans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loans"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Retour",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/loans/23/return",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loans",
+                "23",
+                "return"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Détails Emprunt",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/loans/16/details",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loans",
+                "16",
+                "details"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "En retard",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/loans/overdue?page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loans",
+                "overdue"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Emprunt by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/loans/16",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loans",
+                "16"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Count",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/loans/book/9/count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loans",
+                "book",
+                "9",
+                "count"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Tous les emrunts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/loans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loans"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 - Reviews",
+      "item": [
+        {
+          "name": "Créer un avis valide",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "review-0001"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": 1001,\n  \"bookId\": 9,\n  \"rating\": 5,\n  \"comment\": \"Excellent livre, test effectué depuis la Gateway.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Avis by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reviews/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Avis du livre",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reviews/book/9",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews",
+                "book",
+                "9"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Moyenne des avis",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reviews/book/9/average",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews",
+                "book",
+                "9",
+                "average"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Résumé enrichi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reviews/book//summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews",
+                "book",
+                "",
+                "summary"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Rendre avis invisible",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reviews/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 - Notifications",
+      "item": [
+        {
+          "name": "Test Email",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to\": \"deererer\",\n  \"subject\": \"Test BiblioMind\",\n  \"message\": \"Bonjour, ceci est un test.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/notifications/test",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                "test"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Notification by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06 - Test Résillience",
+      "item": [
+        {
+          "name": "book-service",
+          "item": [
+            {
+              "name": "Actuator - Circuit Breakers",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{bookServiceUrl}}/actuator/circuitbreakers",
+                  "host": [
+                    "{{bookServiceUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "circuitbreakers"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Actuator - Retries",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{bookServiceUrl}}/actuator/retries",
+                  "host": [
+                    "{{bookServiceUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "retries"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Actuator - Health",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{bookServiceUrl}}/actuator/health",
+                  "host": [
+                    "{{bookServiceUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Scénario 1 - Normal (Category-service actif)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "resilience-test-001"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Test Résilience Normal\",\n  \"author\": \"Auteur Test\",\n  \"isbn\": \"ISBN-RESILIENCE-001\",\n  \"description\": \"Livre pour test résilience - scénario normal\",\n  \"price\": 29.99,\n  \"stock\": 5,\n  \"available\": true,\n  \"categoryId\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "http://localhost:8081/books",
+                  "protocol": "http",
+                  "host": [
+                    "localhost"
+                  ],
+                  "port": "8081",
+                  "path": [
+                    "books"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Scénario 2 - Retry (Category-service arrêté)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "resilience-test-002"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Test Résilience Retry\",\n  \"author\": \"Auteur Test\",\n  \"isbn\": \"ISBN-RESILIENCE-002\",\n  \"description\": \"Livre pour test résilience - scénario retry\",\n  \"price\": 29.99,\n  \"stock\": 5,\n  \"available\": true,\n  \"categoryId\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "http://localhost:8081/books",
+                  "protocol": "http",
+                  "host": [
+                    "localhost"
+                  ],
+                  "port": "8081",
+                  "path": [
+                    "books"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Scénario 3 - Circuit Ouvert (Après échecs)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "resilience-test-003"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Test Circuit Ouvert\",\n  \"author\": \"Auteur Test\",\n  \"isbn\": \"ISBN-RESILIENCE-003\",\n  \"description\": \"Livre pour test résilience - circuit ouvert\",\n  \"price\": 29.99,\n  \"stock\": 5,\n  \"available\": true,\n  \"categoryId\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "http://localhost:8081/books",
+                  "protocol": "http",
+                  "host": [
+                    "localhost"
+                  ],
+                  "port": "8081",
+                  "path": [
+                    "books"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Scénario 4 - Reprise (Après redémarrage category-service)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "resilience-test-004"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Test Reprise Service\",\n  \"author\": \"Auteur Test\",\n  \"isbn\": \"ISBN-RESILIENCE-004\",\n  \"description\": \"Livre pour test résilience - reprise\",\n  \"price\": 29.99,\n  \"stock\": 5,\n  \"available\": true,\n  \"categoryId\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "http://localhost:8081/books",
+                  "protocol": "http",
+                  "host": [
+                    "localhost"
+                  ],
+                  "port": "8081",
+                  "path": [
+                    "books"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Scénario 5 - Catégorie inexistante (404 no retry)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "resilience-test-005"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Test Catégorie Inexistante\",\n  \"author\": \"Auteur Test\",\n  \"isbn\": \"ISBN-RESILIENCE-005\",\n  \"description\": \"Livre pour test résilience - catégorie inexistante\",\n  \"price\": 29.99,\n  \"stock\": 5,\n  \"available\": true,\n  \"categoryId\": 99999\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "http://localhost:8081/books",
+                  "protocol": "http",
+                  "host": [
+                    "localhost"
+                  ],
+                  "port": "8081",
+                  "path": [
+                    "books"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Scénario 6a - Idempotency (Première requête)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "resilience-test-006"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Test Idempotency\",\n  \"author\": \"Auteur Test\",\n  \"isbn\": \"ISBN-RESILIENCE-006\",\n  \"description\": \"Livre pour test idempotency\",\n  \"price\": 29.99,\n  \"stock\": 5,\n  \"available\": true,\n  \"categoryId\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "http://localhost:8081/books",
+                  "protocol": "http",
+                  "host": [
+                    "localhost"
+                  ],
+                  "port": "8081",
+                  "path": [
+                    "books"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Scénario 6b - Idempotency (Rejeu même clé même corps)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "resilience-test-006"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Test Idempotency\",\n  \"author\": \"Auteur Test\",\n  \"isbn\": \"ISBN-RESILIENCE-006\",\n  \"description\": \"Livre pour test idempotency\",\n  \"price\": 29.99,\n  \"stock\": 5,\n  \"available\": true,\n  \"categoryId\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "http://localhost:8081/books",
+                  "protocol": "http",
+                  "host": [
+                    "localhost"
+                  ],
+                  "port": "8081",
+                  "path": [
+                    "books"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Scénario 6c - Idempotency (Même clé corps différent)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "resilience-test-006"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Test Idempotency Modifié\",\n  \"author\": \"Auteur Test\",\n  \"isbn\": \"ISBN-RESILIENCE-006\",\n  \"description\": \"Livre pour test idempotency modifié\",\n  \"price\": 39.99,\n  \"stock\": 10,\n  \"available\": true,\n  \"categoryId\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "http://localhost:8081/books",
+                  "protocol": "http",
+                  "host": [
+                    "localhost"
+                  ],
+                  "port": "8081",
+                  "path": [
+                    "books"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "LoanSerivce - Tester les retryevents faites vers category-service",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{bookServiceUrl}}/actuator/retryevents",
+                  "host": [
+                    "{{bookServiceUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "retryevents"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "LoanService - Tester les événements CircuitBreaker Copy",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{bookServiceUrl}}/actuator/circuitbreakerevents",
+                  "host": [
+                    "{{bookServiceUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "circuitbreakerevents"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Test Cache Caffeine",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{bookServiceUrl}}/actuator/caches",
+                  "host": [
+                    "{{bookServiceUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "caches"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "loan-service",
+          "item": [
+            {
+              "name": "LoanService - CircuitBreaker",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{loanSerivceUrl}}/actuator/circuitbreakers",
+                  "host": [
+                    "{{loanSerivceUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "circuitbreakers"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "LoanSerivce Health",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{loanSerivceUrl}}/actuator/health",
+                  "host": [
+                    "{{loanSerivceUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "LoanSerivce - Retries",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{loanSerivceUrl}}/actuator/retries",
+                  "host": [
+                    "{{loanSerivceUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "retries"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "LoanSerivce - Tester un GET (down BOOK-SERVICE)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{loanSerivceUrl}}/loans/23/details",
+                  "host": [
+                    "{{loanSerivceUrl}}"
+                  ],
+                  "path": [
+                    "loans",
+                    "23",
+                    "details"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "LoanSerivce - Tester les retryevents faites vers book-service",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{loanSerivceUrl}}/actuator/retryevents",
+                  "host": [
+                    "{{loanSerivceUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "retryevents"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "LoanService - Tester les événements CircuitBreaker",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{loanSerivceUrl}}/actuator/circuitbreakerevents",
+                  "host": [
+                    "{{loanSerivceUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "circuitbreakerevents"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "review-service",
+          "item": [
+            {
+              "name": "Actuator - Retries",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{reviewServiceUrl}}/actuator/retries",
+                  "host": [
+                    "{{reviewServiceUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "retries"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Actuator - Health",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{reviewServiceUrl}}/actuator/health",
+                  "host": [
+                    "{{reviewServiceUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Actuator - Circuit Breakers",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{reviewServiceUrl}}/actuator/circuitbreakers",
+                  "host": [
+                    "{{reviewServiceUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "circuitbreakers"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Créer un avis valide",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "review-0093"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"userId\": 1004,\n  \"bookId\": 9,\n  \"rating\": 5,\n  \"comment\": \"Excellent livre\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/reviews",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "reviews"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Tester le résumé normal",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/reviews/book/2/summary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "reviews",
+                    "book",
+                    "2",
+                    "summary"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Tester les retryevents faites vers book-service",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{reviewServiceUrl}}/actuator/retryevents",
+                  "host": [
+                    "{{reviewServiceUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "retryevents"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Tester les événements CircuitBreaker",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{reviewServiceUrl}}/actuator/circuitbreakerevents",
+                  "host": [
+                    "{{reviewServiceUrl}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "circuitbreakerevents"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

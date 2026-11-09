@@ -1,13 +1,15 @@
 package com.bibliomind.review.client;
 
 import com.bibliomind.review.exception.BusinessRuleException;
+import com.bibliomind.review.exception.InvalidRequestException;
 import com.bibliomind.review.exception.ResourceNotFoundException;
 import com.bibliomind.review.exception.ServiceUnavailableException;
 import feign.Response;
 import feign.codec.ErrorDecoder;
 
 // Traduit les réponses d'erreur des services distants en exceptions métier de review-service :
-// 404 -> ressource introuvable, 409 -> refus métier, tout le reste (5xx, etc.) -> service indisponible.
+// 4xx fonctionnels -> erreurs non retryables, 408/429 et 5xx -> indisponibilité
+// temporaire ou serveur, donc retryables.
 public class FeignErrorDecoder implements ErrorDecoder {
 
     @Override
@@ -20,6 +22,12 @@ public class FeignErrorDecoder implements ErrorDecoder {
         }
         if (status == 409) {
             return new BusinessRuleException("Refus métier du service " + service);
+        }
+        if (status == 408 || status == 429 || status >= 500) {
+            return new ServiceUnavailableException(service);
+        }
+        if (status >= 400 && status < 500) {
+            return new InvalidRequestException("Requête refusée par " + service);
         }
         return new ServiceUnavailableException(service);
     }

@@ -4,14 +4,14 @@ Gestion des catégories de livres.
 
 ## Fiche technique
 
-| Élément | Valeur |
-|---|---|
-| Port | 8084 |
-| Nom d'application | `category-service` |
+| Élément | Valeur                        |
+|---|-------------------------------|
+| Port | 8084                          |
+| Nom d'application | `category-service`            |
 | Base de données | PostgreSQL, base `categorydb` |
-| Jalon | 1 |
-| Statut | Terminé |
-| Responsable | À compléter |
+| Jalon | 1                             |
+| Statut | Terminé                       |
+| Responsable | Amine Bennana                 |
 
 ## Endpoints
 

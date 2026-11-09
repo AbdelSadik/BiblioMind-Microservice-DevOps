@@ -6,7 +6,7 @@ Gestion des emprunts et des retours de livres.
 
 La gestion des indisponibilités de `book-service`, le Circuit Breaker,
 les retries, le mode dégradé et les scénarios de test Postman sont documentés
-dans [RESILIENCE.md](./RESILIENCE-TEST.md).
+dans [RESILIENCE-TEST.md](./RESILIENCE-TEST.md).
 
 ## Fiche technique
 

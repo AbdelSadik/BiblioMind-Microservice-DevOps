@@ -2,16 +2,22 @@
 
 Gestion des avis des adhérents sur les livres.
 
+## Documentation de la résilience
+
+Les scénarios Postman détaillés pour tester les retries, les Circuit Breakers,
+le mode dégradé, la reprise et l'idempotence sont disponibles dans
+[RESILIENCE-TEST.md](./RESILIENCE-TEST.md).
+
 ## Fiche technique
 
-| Élément | Valeur |
-|---|---|
-| Port | 8085 |
-| Nom d'application | `review-service` |
+| Élément | Valeur                      |
+|---|-----------------------------|
+| Port | 8085                        |
+| Nom d'application | `review-service`            |
 | Base de données | PostgreSQL, base `reviewdb` |
-| Jalon | 6 (résilience des appels inter-services) |
-| Statut | En cours |
-| Responsable | À compléter |
+| Jalon | 1                           |
+| Statut | En cours                    |
+| Responsable | Abdeladim Sadik             |
 
 ## Endpoints
 

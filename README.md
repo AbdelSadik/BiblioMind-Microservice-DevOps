@@ -29,8 +29,23 @@ Le schéma ci-dessous indique les applications du système avec leurs noms et le
 
 ![Architecture du système](docs/images/architecture.png)
 
+### Cache Caffeine entre book-service et category-service
 
-![Communication Asynchrone via RabbitMQ](docs/images/Communication-Async.png)
+Cette illustration montre comment le cache Caffeine réduit les appels répétitifs vers `category-service` grâce aux mécanismes de **cache hit**, **cache miss** et d'expiration des entrées.
+
+![Rôle du cache Caffeine](docs/images/CaffeineCache.png)
+
+### Résilience avec Resilience4j
+
+Cette illustration présente l'utilisation de Resilience4j entre les microservices, notamment le **Retry**, le **Circuit Breaker**, les états `CLOSED`, `OPEN` et `HALF_OPEN`, ainsi que la gestion des erreurs et des indisponibilités.
+
+![Résilience avec Resilience4j](docs/images/Resilience4j.png)
+
+### Communication asynchrone avec RabbitMQ
+
+Cette illustration décrit la communication événementielle asynchrone entre les services, notamment le flux `loan-service` → RabbitMQ → `notification-service` et l'envoi des notifications par Mailpit.
+
+![Communication asynchrone avec RabbitMQ](docs/images/Communication-Async.png)
 
 
 ### Applications et ports

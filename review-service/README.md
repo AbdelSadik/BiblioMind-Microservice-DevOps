@@ -9,7 +9,7 @@ Gestion des avis des adhérents sur les livres.
 | Port | 8085 |
 | Nom d'application | `review-service` |
 | Base de données | PostgreSQL, base `reviewdb` |
-| Jalon | 4 (communication inter-services) |
+| Jalon | 6 (résilience des appels inter-services) |
 | Statut | En cours |
 | Responsable | À compléter |
 
@@ -22,7 +22,7 @@ Gestion des avis des adhérents sur les livres.
 | GET | `/reviews/{id}` | Consulter un avis visible | 200, 404 |
 | GET | `/reviews/book/{bookId}` | Avis visibles d'un livre | 200 |
 | GET | `/reviews/book/{bookId}/average` | Note moyenne d'un livre | 200 |
-| GET | `/reviews/book/{bookId}/summary` | Résumé enrichi : livre (id, titre, auteur), note moyenne, nombre d'avis | 200, 404, 503 |
+| GET | `/reviews/book/{bookId}/summary` | Résumé enrichi : livre (id, titre, auteur), note moyenne, nombre d'avis, indicateur `degraded` | 200, 404 |
 
 ## Modèle de données : Review
 
@@ -82,24 +82,51 @@ Un second avis du même adhérent pour le même livre avec une **nouvelle** clé
 |---|---|---|
 | Livre introuvable | 404 | Livre introuvable avec l'id 42 |
 | Aucun emprunt préalable ou avis déjà donné | 409 | L'adhérent doit avoir emprunté ce livre pour le noter |
-| Service distant injoignable, trop lent ou en erreur | 503 | Le service book-service est indisponible |
+| Service distant injoignable, trop lent ou en erreur (après les tentatives) | 503 | Le service book-service est indisponible |
+| Circuit ouvert (échec immédiat, sans appel) | 503 | Le service loan-service est indisponible (circuit ouvert) |
+
+## Résilience (Resilience4j)
+
+Les deux appels distants passent par des adaptateurs protégés (`BookServiceAdapter`, `LoanServiceAdapter`), composants séparés de `ReviewService`. Chaque service distant a sa propre instance, donc une panne de l'un n'affecte pas l'autre.
+
+| Appel | Instance | Protection | Échec |
+|---|---|---|---|
+| Consultation d'un livre (book-service) | `bookService` | délais Feign, retry, circuit breaker | Création d'avis : 503. Résumé : réponse dégradée (`degraded: true`) |
+| Vérification d'emprunt (loan-service) | `loanService` | délais Feign, retry, circuit breaker | Création d'avis : 503 |
+
+| Paramètre | Valeur |
+|---|---|
+| Délais Feign | connexion 2 s, lecture 3 s |
+| Retry | 3 tentatives au total, 500 ms puis 1 s |
+| Circuit breaker | fenêtre de 10 appels (évaluation dès 5), seuil 50 %, 10 s ouvert, 3 appels d'essai en demi-ouvert |
+| Réessayé et compté | service injoignable, délai dépassé, erreur 5xx (`ServiceUnavailableException`) |
+| Ignoré (ni réessayé ni compté) | livre introuvable (404), refus métier (409), validation (400), circuit ouvert |
+
+Le retry englobe le circuit breaker : chaque tentative est comptée. Avec 3 tentatives par requête, un circuit peut donc s'ouvrir après seulement deux requêtes en échec. Les valeurs sont dans `review-service.yml` du dépôt `config-biblio`, jamais dans le code.
+
+- **Création d'un avis** : jamais dégradée (503, aucun avis créé). Un rejeu avec une clé déjà traitée reste possible même quand un service distant est arrêté, car la clé est lue avant tout appel distant.
+- **Résumé** : si book-service est injoignable ou son circuit ouvert, `GET /reviews/book/{bookId}/summary` renvoie 200 avec `"degraded": true`, `"book": null`, la note moyenne et le nombre d'avis (base locale). Un livre introuvable reste en 404.
+
+Exemple de réponse dégradée :
+
+```json
+{ "book": null, "averageRating": 4.0, "reviewCount": 2, "degraded": true }
+```
+
+État des circuits (directement sur review-service) :
+- `GET http://localhost:8085/actuator/circuitbreakers`
+- `GET http://localhost:8085/actuator/retries`
+- `GET http://localhost:8085/actuator/circuitbreakerevents`
+
+Les tentatives de chaque appel sont visibles dans les journaux (avertissements `Appel à book-service échoué…`).
 
 ## Configuration (dépôt `config-biblio`, fichier `review-service.yml`)
 
-```yaml
-spring:
-  cloud:
-    openfeign:
-      client:
-        config:
-          default:
-            connect-timeout: 2000
-            read-timeout: 5000
-```
+Contient le port, la base, les délais Feign (`connect-timeout: 2000`, `read-timeout: 3000`), les instances `bookService` et `loanService` (circuit breaker et retry) et l'exposition des endpoints Actuator (`health`, `info`, `circuitbreakers`, `circuitbreakerevents`, `retries`, `retryevents`). Aucun secret.
 
 ## Tests Postman
 
-Collection : [docs/review-service.postman_collection.json](docs/review-service.postman_collection.json) (variables `baseUrl`, `userId`, `bookId`…, tous les appels passent par la Gateway).
+Collection : [docs/review-service.postman_collection.json](docs/review-service.postman_collection.json) (variables `baseUrl`, `userId`, `bookId`…, tous les appels métier passent par la Gateway ; `reviewDirectUrl` sert uniquement à lire Actuator). Le dossier « Jalon 6 - Résilience » regroupe les scénarios de panne, de reprise, de rejeu et de dégradation.
 
 ## Lancer le service
 

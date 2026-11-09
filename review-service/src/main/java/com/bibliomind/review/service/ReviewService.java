@@ -1,7 +1,7 @@
 package com.bibliomind.review.service;
 
-import com.bibliomind.review.client.BookClient;
-import com.bibliomind.review.client.LoanClient;
+import com.bibliomind.review.client.BookServiceAdapter;
+import com.bibliomind.review.client.LoanServiceAdapter;
 import com.bibliomind.review.client.RemoteServices;
 import com.bibliomind.review.dto.BookInfoResponse;
 import com.bibliomind.review.dto.LoanCheckResponse;
@@ -18,7 +18,9 @@ import com.bibliomind.review.exception.ResourceNotFoundException;
 import com.bibliomind.review.exception.ServiceUnavailableException;
 import com.bibliomind.review.repository.IdempotencyKeyRepository;
 import com.bibliomind.review.repository.ReviewRepository;
-import feign.RetryableException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,26 +35,27 @@ import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 @Service
 public class ReviewService {
 
+    private static final Logger log = LoggerFactory.getLogger(ReviewService.class);
+
     private final ReviewRepository reviewRepository;
     private final IdempotencyKeyRepository idempotencyKeyRepository;
-    private final BookClient bookClient;
-    private final LoanClient loanClient;
+    private final BookServiceAdapter bookAdapter;
+    private final LoanServiceAdapter loanAdapter;
     private final TransactionTemplate transactionTemplate;
 
     public ReviewService(ReviewRepository reviewRepository,
                          IdempotencyKeyRepository idempotencyKeyRepository,
-                         BookClient bookClient,
-                         LoanClient loanClient,
+                         BookServiceAdapter bookAdapter,
+                         LoanServiceAdapter loanAdapter,
                          TransactionTemplate transactionTemplate) {
         this.reviewRepository = reviewRepository;
         this.idempotencyKeyRepository = idempotencyKeyRepository;
-        this.bookClient = bookClient;
-        this.loanClient = loanClient;
+        this.bookAdapter = bookAdapter;
+        this.loanAdapter = loanAdapter;
         this.transactionTemplate = transactionTemplate;
     }
 
@@ -119,11 +122,20 @@ public class ReviewService {
         return new RatingSummaryResponse(bookId, rounded, count);
     }
 
-    // Résumé enrichi : le livre doit exister (404 même sans avis), puis note moyenne et nombre d'avis
+    // Résumé enrichi. Un livre introuvable reste une erreur 404.
+    // Si book-service est injoignable ou son circuit ouvert : réponse dégradée signalée (degraded=true,
+    // bloc livre vide) avec la note moyenne et le nombre d'avis, qui viennent de la base locale.
     public ReviewSummaryResponse getEnrichedSummary(Long bookId) {
-        BookInfoResponse book = fetchBook(bookId);
+        BookInfoResponse book = null;
+        boolean degraded = false;
+        try {
+            book = fetchBook(bookId);
+        } catch (ServiceUnavailableException | CallNotPermittedException e) {
+            degraded = true;
+            log.warn("Résumé dégradé pour le livre {} : {}", bookId, e.getMessage());
+        }
         RatingSummaryResponse summary = getRatingSummary(bookId);
-        return new ReviewSummaryResponse(book, summary.averageRating(), summary.reviewCount());
+        return new ReviewSummaryResponse(book, summary.averageRating(), summary.reviewCount(), degraded);
     }
 
     // ---------- Création : contrôles, écriture, rejeu ----------
@@ -186,12 +198,14 @@ public class ReviewService {
         }
     }
 
-    // ---------- Appels vers les autres services ----------
+    // ---------- Appels vers les autres services (via les adaptateurs protégés) ----------
+    // Les exceptions techniques (ServiceUnavailableException, CallNotPermittedException) sont traitées
+    // par GlobalExceptionHandler (503). La création d'un avis n'est jamais dégradée.
 
     private BookInfoResponse fetchBook(Long bookId) {
         BookInfoResponse book;
         try {
-            book = callRemote(RemoteServices.BOOK_SERVICE, () -> bookClient.getBookById(bookId));
+            book = bookAdapter.getBookById(bookId);
         } catch (ResourceNotFoundException e) {
             throw new ResourceNotFoundException("Livre introuvable avec l'id " + bookId);
         }
@@ -202,24 +216,14 @@ public class ReviewService {
     }
 
     private void checkBorrowed(Long userId, Long bookId) {
-        LoanCheckResponse result = callRemote(RemoteServices.LOAN_SERVICE,
-                () -> loanClient.checkLoan(userId, bookId));
+        LoanCheckResponse result = loanAdapter.checkLoan(userId, bookId);
         if (result == null || result.borrowed() == null) {
             // réponse inexploitable : on ne devine pas, on signale le service
             throw new ServiceUnavailableException(RemoteServices.LOAN_SERVICE);
         }
         if (!result.borrowed()) {
+            // refus métier : ni réessayé, ni compté comme échec par le circuit breaker
             throw new BusinessRuleException("L'adhérent doit avoir emprunté ce livre pour le noter");
-        }
-    }
-
-    // Connexion refusée ou délai dépassé (RetryableException) -> 503 qui nomme le service.
-    // Les réponses HTTP d'erreur (404, 409, 5xx) sont déjà traduites par FeignErrorDecoder.
-    private <T> T callRemote(String serviceName, Supplier<T> call) {
-        try {
-            return call.get();
-        } catch (RetryableException e) {
-            throw new ServiceUnavailableException(serviceName);
         }
     }
 

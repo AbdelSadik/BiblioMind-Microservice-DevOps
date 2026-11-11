@@ -4,10 +4,13 @@ import com.bibliomind.review.client.BookServiceAdapter;
 import com.bibliomind.review.client.LoanServiceAdapter;
 import com.bibliomind.review.dto.BookInfoResponse;
 import com.bibliomind.review.dto.LoanCheckResponse;
+import com.bibliomind.review.dto.RatingSummaryResponse;
+import com.bibliomind.review.dto.ReviewResponse;
 import com.bibliomind.review.dto.ReviewRequest;
 import com.bibliomind.review.dto.ReviewSummaryResponse;
 import com.bibliomind.review.entity.IdempotencyKey;
 import com.bibliomind.review.entity.Review;
+import com.bibliomind.review.entity.Sentiment;
 import com.bibliomind.review.exception.BusinessRuleException;
 import com.bibliomind.review.exception.ResourceNotFoundException;
 import com.bibliomind.review.exception.ServiceUnavailableException;
@@ -16,8 +19,16 @@ import com.bibliomind.review.repository.ReviewRepository;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
+import org.springframework.cache.annotation.AnnotationCacheOperationSource;
+import org.springframework.cache.interceptor.CacheInterceptor;
+import org.springframework.cache.interceptor.SimpleCacheResolver;
+import org.springframework.data.redis.serializer.JdkSerializationRedisSerializer;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -102,6 +113,84 @@ class ReviewServiceTest {
 
         assertThrows(RuntimeException.class, () -> reviewService.delete(404L));
         verify(reviewRepository, never()).save(any());
+    }
+
+    @Test
+    void restoresHiddenReviewAndEvictsCachedReads() {
+        ConcurrentMapCacheManager cacheManager = new ConcurrentMapCacheManager("reviews");
+        ReviewService cachedService = cachedService(cacheManager);
+        Review review = new Review();
+        review.setId(9L);
+        review.setBookId(7L);
+        review.setVisible(false);
+        when(reviewRepository.findById(9L)).thenReturn(Optional.of(review));
+        when(reviewRepository.save(review)).thenReturn(review);
+        cacheManager.getCache("reviews").put("id:9",
+                new ReviewResponse(9L, 12L, 7L, 5, "Excellent",
+                        LocalDateTime.now(), Sentiment.NOT_ANALYZED, false));
+        cacheManager.getCache("reviews").put("book:7", List.of());
+
+        ReviewResponse response = cachedService.restore(9L);
+
+        assertTrue(review.isVisible());
+        assertTrue(response.visible());
+        assertNull(cacheManager.getCache("reviews").get("id:9"));
+        assertNull(cacheManager.getCache("reviews").get("book:7"));
+        verify(reviewRepository).save(review);
+    }
+
+    @Test
+    void restoringMissingReviewReturnsNotFound() {
+        when(reviewRepository.findById(404L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> reviewService.restore(404L));
+        verify(reviewRepository, never()).save(any());
+    }
+
+    @Test
+    void cachesGetByBookAndInvalidatesAfterDelete() {
+        ConcurrentMapCacheManager cacheManager = new ConcurrentMapCacheManager("reviews");
+        ReviewService cachedService = cachedService(cacheManager);
+        when(reviewRepository.countByBookIdAndVisibleTrue(7L)).thenReturn(0L);
+
+        RatingSummaryResponse first = cachedService.getRatingSummary(7L);
+        RatingSummaryResponse second = cachedService.getRatingSummary(7L);
+
+        assertEquals(first, second);
+        verify(reviewRepository, times(1)).countByBookIdAndVisibleTrue(7L);
+
+        Review review = new Review();
+        review.setId(9L);
+        review.setVisible(true);
+        when(reviewRepository.findById(9L)).thenReturn(Optional.of(review));
+        cachedService.delete(9L);
+
+        assertNull(cacheManager.getCache("reviews").get("rating:7"));
+        cachedService.getRatingSummary(7L);
+        verify(reviewRepository, times(2)).countByBookIdAndVisibleTrue(7L);
+    }
+
+    @Test
+    void cachedReviewResponsesCanBeSerializedForRedis() {
+        var serializer = new JdkSerializationRedisSerializer();
+        ReviewResponse response = new ReviewResponse(9L, 12L, 7L, 5, "Excellent",
+                LocalDateTime.now(), Sentiment.NOT_ANALYZED, true);
+
+        assertNotNull(serializer.serialize(List.of(response)));
+        assertNotNull(serializer.serialize(new ReviewSummaryResponse(
+                new BookInfoResponse(7L, "Dune", "Frank Herbert", false), 5.0, 1, false)));
+    }
+
+    private ReviewService cachedService(ConcurrentMapCacheManager cacheManager) {
+        CacheInterceptor interceptor = new CacheInterceptor();
+        interceptor.setCacheOperationSource(new AnnotationCacheOperationSource());
+        interceptor.setCacheResolver(new SimpleCacheResolver(cacheManager));
+        interceptor.afterPropertiesSet();
+        interceptor.afterSingletonsInstantiated();
+        ProxyFactory proxyFactory = new ProxyFactory(reviewService);
+        proxyFactory.setProxyTargetClass(true);
+        proxyFactory.addAdvice(interceptor);
+        return (ReviewService) proxyFactory.getProxy();
     }
 
     // ---------- Jalon 6 : création jamais dégradée ----------

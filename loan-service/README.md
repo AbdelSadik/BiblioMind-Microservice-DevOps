@@ -33,6 +33,23 @@ dans [RESILIENCE-TEST.md](./RESILIENCE-TEST.md).
 | GET | `/loans/user/{userId}?page=0&size=10` | Historique paginé d'un adhérent avec les livres | 200, 400, 404, 502, 503 |
 | GET | `/loans/overdue?page=0&size=10` | Emprunts en retard paginés avec les livres | 200, 400, 404, 502, 503 |
 
+## Cache Redis
+
+Les lectures suivantes sont mises en cache dans Redis pendant 5 minutes :
+
+- `GET /loans/{id}` et `GET /loans/{id}/details` ;
+- les listes paginées `GET /loans`, `GET /loans/user/{userId}` et `GET /loans/overdue` ;
+- `GET /loans/book/{bookId}/count`.
+
+Les clés de ce service utilisent le préfixe `bibliomind:loan:`. Une création réussie
+(`POST /loans`) ou un retour réussi (`PUT /loans/{id}/return`) invalide les entrées de ce cache.
+`GET /loans/check` reste volontairement hors cache : review-service l'utilise pour valider la
+création d'un avis et doit consulter l'état courant des emprunts.
+
+Redis doit être démarré et son accès (hôte, port et mot de passe) configuré dans la configuration
+centralisée du service. Pour les vérifications, notamment les commandes `redis-cli` authentifiées
+avec `"$REDIS_PASSWORD"`, voir [le guide de test Redis](../docs/redis-cache-test.md).
+
 ### Pagination et informations du livre
 
 La pagination s'applique aux trois routes de liste. `page` commence à 0 ; `size` vaut 10 par défaut et doit être compris entre 1 et 50. Une page négative ou une taille hors limite renvoie `400 Bad Request`.

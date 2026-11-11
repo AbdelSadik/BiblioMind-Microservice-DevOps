@@ -7,5 +7,5 @@ public record ReviewSummaryResponse(
         double averageRating,
         long reviewCount,
         boolean degraded
-) {
+) implements java.io.Serializable {
 }

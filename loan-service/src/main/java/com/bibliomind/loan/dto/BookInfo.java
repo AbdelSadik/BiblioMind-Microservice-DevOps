@@ -1,5 +1,7 @@
 package com.bibliomind.loan.dto;
 
+import java.io.Serializable;
+
 public record BookInfo(
         Long id,
         String title,
@@ -10,5 +12,5 @@ public record BookInfo(
         Integer stock,
         Boolean available,
         Boolean archived
-) {
+) implements Serializable {
 }

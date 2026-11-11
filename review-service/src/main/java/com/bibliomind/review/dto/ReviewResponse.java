@@ -13,5 +13,5 @@ public record ReviewResponse(
         LocalDateTime date,
         Sentiment sentiment,
         boolean visible
-) {
+) implements java.io.Serializable {
 }

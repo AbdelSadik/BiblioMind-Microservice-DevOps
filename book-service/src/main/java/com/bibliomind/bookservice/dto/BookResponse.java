@@ -1,5 +1,6 @@
 package com.bibliomind.bookservice.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.LocalDateTime;
 
 public class BookResponse {
@@ -12,6 +13,8 @@ public class BookResponse {
     private Integer stock;
     private Boolean available;
     private Long categoryId;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private CategoryDTO category;
     private Boolean archived;
     private LocalDateTime archivedAt;
 
@@ -57,6 +60,9 @@ public class BookResponse {
 
     public Long getCategoryId() { return categoryId; }
     public void setCategoryId(Long categoryId) { this.categoryId = categoryId; }
+
+    public CategoryDTO getCategory() { return category; }
+    public void setCategory(CategoryDTO category) { this.category = category; }
 
     public Boolean getArchived() { return archived; }
     public void setArchived(Boolean archived) { this.archived = archived; }

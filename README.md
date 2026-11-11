@@ -29,11 +29,19 @@ Le schéma ci-dessous indique les applications du système avec leurs noms et le
 
 ![Architecture du système](docs/images/architecture.png)
 
-### Cache Caffeine entre book-service et category-service
+### Caches Caffeine et Redis
 
-Cette illustration montre comment le cache Caffeine réduit les appels répétitifs vers `category-service` grâce aux mécanismes de **cache hit**, **cache miss** et d'expiration des entrées.
+Cette illustration présente les deux mécanismes de cache du projet : **Caffeine**, cache local à
+`book-service` pour limiter les appels répétés à `category-service`, et **Redis**, cache partagé
+par `loan-service` et `review-service` pour leurs lectures GET. Elle montre les scénarios de
+**cache hit** et **cache miss**, l'expiration des entrées Redis après cinq minutes et leur
+invalidation après une écriture réussie. Les opérations d'écriture ne sont pas servies depuis le
+cache ; `GET /loans/check` reste également hors cache pour préserver la validation métier.
 
-![Rôle du cache Caffeine](docs/images/CaffeineCache.png)
+![Caches Caffeine et Redis](docs/images/caffeine-redis.png)
+
+Pour démarrer Redis et vérifier le cache et son invalidation, consultez le
+[guide de test Redis](docs/redis-cache-test.md).
 
 ### Résilience avec Resilience4j
 

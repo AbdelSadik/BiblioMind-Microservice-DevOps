@@ -16,6 +16,8 @@ import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,6 +66,7 @@ public class LoanServiceImpl implements LoanService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = "loans", allEntries = true)
     public LoanResponse create(String idempotencyKey, LoanRequest request) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             throw new BadRequestException("L'en-tête Idempotency-Key est obligatoire");
@@ -143,6 +146,7 @@ public class LoanServiceImpl implements LoanService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = "loans", allEntries = true)
     public LoanResponse returnLoan(Long id) {
         Loan loan = findOrThrow(id);
 
@@ -181,36 +185,45 @@ public class LoanServiceImpl implements LoanService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "loans", key = "'id:' + #id")
     public LoanResponse getById(Long id) {
         return toResponse(findOrThrow(id));
     }
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "loans", key = "'details:' + #id")
     public LoanDetailsResponse getDetails(Long id) {
         return toDetailsResponse(findOrThrow(id));
     }
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "loans",
+            key = "'all:' + #pageable.pageNumber + ':' + #pageable.pageSize + ':' + #pageable.sort")
     public Page<LoanDetailsResponse> getAll(Pageable pageable) {
         return loanRepository.findAll(pageable).map(this::toDetailsResponse);
     }
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "loans",
+            key = "'user:' + #userId + ':' + #pageable.pageNumber + ':' + #pageable.pageSize + ':' + #pageable.sort")
     public Page<LoanDetailsResponse> getByUser(Long userId, Pageable pageable) {
         return loanRepository.findByUserId(userId, pageable).map(this::toDetailsResponse);
     }
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "loans",
+            key = "'overdue:' + #pageable.pageNumber + ':' + #pageable.pageSize + ':' + #pageable.sort")
     public Page<LoanDetailsResponse> getOverdue(Pageable pageable) {
         return loanRepository
                 .findByStatusAndExpectedReturnDateBefore(LoanStatus.ONGOING, LocalDate.now(), pageable)
                 .map(this::toDetailsResponse);
     }
 
+    // Not cached: review-service uses this check to authorize review creation.
     @Override
     @Transactional(readOnly = true)
     public LoanCheckResponse hasBorrowed(Long userId, Long bookId) {
@@ -219,6 +232,7 @@ public class LoanServiceImpl implements LoanService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "loans", key = "'count:' + #bookId")
     public long countByBook(Long bookId) {
         return loanRepository.countByBookId(bookId);
     }

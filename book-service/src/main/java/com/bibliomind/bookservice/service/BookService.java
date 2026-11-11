@@ -17,6 +17,9 @@ import com.bibliomind.bookservice.exception.CategoryNotFoundException;
 import com.bibliomind.bookservice.exception.CategoryServiceUnavailableException;
 import com.bibliomind.bookservice.repository.BookRepository;
 import feign.FeignException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
@@ -33,6 +36,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class BookService {
+
+    private static final Logger log = LoggerFactory.getLogger(BookService.class);
 
     private final BookRepository bookRepository;
     private final CategoryLookup categoryLookup;
@@ -70,7 +75,8 @@ public class BookService {
                 throw new DuplicateResourceException(
                         "Cette clé d'idempotence a déjà été utilisée pour une autre demande");
             }
-            return getBookById(existing.get().getBookId())
+            return bookRepository.findById(existing.get().getBookId())
+                    .map(this::mapToResponse)
                     .orElseThrow(() -> new IllegalStateException("Enregistrement d'idempotence incohérent"));
         }
         if (bookRepository.existsByIsbn(bookRequest.getIsbn())) {
@@ -135,24 +141,32 @@ public class BookService {
 
     public Optional<BookResponse> getBookById(Long id) {
         return bookRepository.findById(id)
-                .map(this::mapToResponse);
+                .map(book -> {
+                    BookResponse response = mapToResponse(book);
+                    response.setCategory(categoryLookup.getCategory(book.getCategoryId()));
+                    return response;
+                });
     }
 
     public Optional<BookDetailsResponse> getBookWithDetails(Long id) {
         return bookRepository.findById(id)
                 .map(book -> {
+                    CategoryDTO category = categoryLookup.getCategory(book.getCategoryId());
+                    BookDetailsResponse response = mapToDetailsResponse(book, category);
                     try {
-                        CategoryDTO category = categoryLookup.getCategory(book.getCategoryId());
-                        BookDetailsResponse response = mapToDetailsResponse(book, category);
                         response.setReviews(reviewClient.getReviewsByBook(id));
+                    } catch (FeignException | CallNotPermittedException e) {
+                        log.warn("review-service is unavailable; returning book details without reviews for book {}",
+                                id, e);
+                        response.setReviews(List.of());
+                    }
+                    try {
                         response.setLoanCount(loanClient.countByBook(id));
-                        return response;
-                    } catch (FeignException.NotFound e) {
-                        throw new CategoryNotFoundException("Related resource not found for book " + id);
                     } catch (FeignException e) {
                         throw new CategoryServiceUnavailableException(
-                                "A related service is unavailable while loading book details");
+                                "loan-service is unavailable while loading book details");
                     }
+                    return response;
                 });
     }
 
@@ -260,7 +274,7 @@ public class BookService {
 
     private void verifyCategoryExists(Long categoryId) {
         try {
-            CategoryDTO category = categoryLookup.getCategory(categoryId);
+            CategoryDTO category = categoryLookup.getCategoryForWrite(categoryId);
             if (category == null) {
                 throw new CategoryNotFoundException("Category not found with id " + categoryId);
             }

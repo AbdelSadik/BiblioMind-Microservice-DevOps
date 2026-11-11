@@ -55,7 +55,8 @@ Les listes et les trois recherches (`/search/title`, `/search/author`, `/search`
 livres archivés. `page` commence à 0, `size` vaut 10 par défaut et est limité à 50. La réponse
 contient `content`, `page`, `size`, `totalElements`, `totalPages`, `first` et `last`.
 
-`GET /books/{id}/details` ajoute `category`, `reviews` et `loanCount`. Les avis sont récupérés
+`GET /books/{id}` ajoute les informations de `category` en plus de `categoryId`.
+`GET /books/{id}/details` ajoute également `reviews` et `loanCount`. Les avis sont récupérés
 depuis `review-service` et seuls les avis visibles sont exposés.
 
 `POST /books` exige un en-tête `Idempotency-Key` de 255 caractères maximum. Le rejeu avec le même
@@ -74,7 +75,9 @@ corps restitue la même création ; une même clé avec un corps différent renv
 | `review-service` | `GET /reviews/book/{bookId}` | Ajouter les avis visibles dans les détails |
 | `loan-service` | `GET /loans/book/{bookId}/count` | Ajouter le nombre d'emprunts dans les détails |
 
-Les appels d'enrichissement sont effectués uniquement par `GET /books/{id}/details`. Une
-indisponibilité d'un service distant est renvoyée comme erreur de disponibilité.
+Les appels d'enrichissement de catégorie sont effectués par `GET /books/{id}` et
+`GET /books/{id}/details`. Les écritures `POST /books` et `PUT /books/{id}`
+valident toujours la catégorie par un appel direct, sans utiliser le cache.
+Une indisponibilité d'un service distant est renvoyée comme erreur de disponibilité.
 
 [Retour au README principal](/README.md)

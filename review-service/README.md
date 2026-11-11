@@ -25,10 +25,26 @@ le mode dégradé, la reprise et l'idempotence sont disponibles dans
 |---|---|---|---|
 | POST | `/reviews` | Ajouter un avis (en-tête `Idempotency-Key` obligatoire, livre existant et emprunt préalable requis) | 201, 400, 404, 409, 503 |
 | DELETE | `/reviews/{id}` | Masquer un avis sans supprimer la ligne en base | 204, 404 |
+| PUT | `/reviews/{id}/restore` | Rendre visible un avis masqué | 200, 404 |
 | GET | `/reviews/{id}` | Consulter un avis visible | 200, 404 |
 | GET | `/reviews/book/{bookId}` | Avis visibles d'un livre | 200 |
 | GET | `/reviews/book/{bookId}/average` | Note moyenne d'un livre | 200 |
 | GET | `/reviews/book/{bookId}/summary` | Résumé enrichi : livre (id, titre, auteur), note moyenne, nombre d'avis, indicateur `degraded` | 200, 404 |
+
+## Cache Redis
+
+Les quatre lectures GET (`GET /reviews/{id}`, `/reviews/book/{bookId}`,
+`/reviews/book/{bookId}/average` et `/reviews/book/{bookId}/summary`) sont mises en cache dans
+Redis pendant 5 minutes. Les clés de ce service utilisent le préfixe `bibliomind:review:`.
+
+Une création réussie (`POST /reviews`), une suppression logique (`DELETE /reviews/{id}`) ou une
+restauration (`PUT /reviews/{id}/restore`) invalide les entrées du cache afin que les prochaines
+lectures reflètent les avis visibles à jour. Les opérations d'écriture ne sont jamais servies
+depuis le cache.
+
+Redis doit être démarré et son accès (hôte, port et mot de passe) configuré dans la configuration
+centralisée du service. Pour les vérifications, notamment les commandes `redis-cli` authentifiées
+avec `"$REDIS_PASSWORD"`, voir [le guide de test Redis](../docs/redis-cache-test.md).
 
 ## Modèle de données : Review
 
@@ -51,6 +67,8 @@ pas la ligne en base ; il positionne `visible=false`. Un avis invisible est trai
 par les endpoints de lecture et n'est pas inclus dans les statistiques.
 La moyenne et le nombre d'avis utilisent uniquement les avis visibles. Une nouvelle création
 reste interdite pour le même couple `(userId, bookId)`, même si l'ancien avis est masqué.
+`PUT /reviews/{id}/restore` réactive un avis masqué, renvoie l'avis rétabli et invalide le cache
+Redis. Cette opération est idempotente : restaurer un avis déjà visible ne le modifie pas.
 
 ## Dépendances (appels OpenFeign)
 

@@ -1,9 +1,13 @@
 package com.bibliomind.bookservice.dto;
 
+import java.time.LocalDateTime;
+
 public class CategoryDTO {
     private Long id;
     private String name;
     private String description;
+    private boolean archived;
+    private LocalDateTime archivedAt;
 
     public CategoryDTO() {}
 
@@ -35,5 +39,21 @@ public class CategoryDTO {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public boolean isArchived() {
+        return archived;
+    }
+
+    public void setArchived(boolean archived) {
+        this.archived = archived;
+    }
+
+    public LocalDateTime getArchivedAt() {
+        return archivedAt;
+    }
+
+    public void setArchivedAt(LocalDateTime archivedAt) {
+        this.archivedAt = archivedAt;
     }
 }

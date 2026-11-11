@@ -377,43 +377,32 @@ Pour une démonstration rapide du scénario d'expiration, utilisez temporairemen
 
 ### Résumé des cas
 
+Le cache est utilisé uniquement par les lectures `GET /books/{id}` et
+`GET /books/{id}/details`. Les écritures `POST /books` et `PUT /books/{id}`
+valident toujours la catégorie par un appel direct à `category-service` :
+elles n'utilisent pas Caffeine et n'alimentent pas le cache.
+
 | Cas | Action | Résultat attendu |
 |---|---|---|
-| 1 | `POST /books` avec une catégorie existante | `201 Created` et une ligne `Cache miss` |
-| 2 | Deuxième `POST /books` avec la même catégorie et un autre ISBN | `201 Created` sans nouvelle ligne `Cache miss` |
+| 1 | `GET /books/{id}` avec une catégorie existante | `200 OK`, une ligne `Cache miss` et la catégorie dans la réponse |
+| 2 | Deuxième `GET /books/{id}` avec la même catégorie | `200 OK` sans nouvelle ligne `Cache miss` |
 | 3 | `GET http://localhost:8081/actuator/caches` | Le cache `categories` est listé |
-| 4 | Arrêter `category-service`, puis créer un livre avec une catégorie déjà en cache | `201 Created`, sans appel distant |
-| 5 | Même panne, avec une catégorie non encore chargée | `503 Service Unavailable` |
-| 6 | Deux créations avec une catégorie inexistante (`999`) | `404 Not Found` à chaque fois et deux `Cache miss` |
-| 7 | Relancer `category-service`, attendre l'expiration, puis réutiliser la catégorie | `201 Created` et une nouvelle ligne `Cache miss` |
+| 4 | Arrêter `category-service`, puis consulter un livre avec une catégorie déjà en cache | `200 OK`, sans appel distant |
+| 5 | Même panne, consulter un livre avec une catégorie non encore chargée | `503 Service Unavailable` |
+| 6 | Deux consultations avec une catégorie inexistante (`999`) | `404 Not Found` à chaque fois et deux `Cache miss` |
+| 7 | Relancer `category-service`, attendre l'expiration, puis consulter le livre | `200 OK` et une nouvelle ligne `Cache miss` |
 
-Chaque création doit utiliser une nouvelle valeur `Idempotency-Key` et un ISBN
-différent, sauf lorsque le test vérifie explicitement le rejeu d'une requête.
+Les créations de livres ne servent pas à tester le cache. Elles doivent
+continuer à valider la catégorie même si une ancienne valeur est déjà en cache.
 
-### Cas 1 : premier chargement
+### Cas 1 : premier chargement avec GET
 
 ```http
-POST {{baseUrl}}/books
-Content-Type: application/json
-Idempotency-Key: cache-test-001
+GET {{baseUrl}}/books/{bookId}
 ```
 
-Utilisez un corps avec une catégorie existante, par exemple :
-
-```json
-{
-  "title": "Cache Category Test 1",
-  "author": "Auteur Test",
-  "isbn": "ISBN-CACHE-001",
-  "description": "Premier chargement de catégorie",
-  "price": 29.99,
-  "stock": 5,
-  "available": true,
-  "categoryId": 1
-}
-```
-
-Résultat attendu : `201 Created`.
+Utilisez un livre dont `categoryId` correspond à une catégorie existante.
+Résultat attendu : `200 OK` avec l'objet `category` dans la réponse.
 
 Dans les logs de `book-service`, une seule ligne doit apparaître :
 
@@ -421,18 +410,15 @@ Dans les logs de `book-service`, une seule ligne doit apparaître :
 Cache miss : appel de category-service pour la catégorie 1
 ```
 
-### Cas 2 : réutilisation de la valeur en cache
+### Cas 2 : réutilisation de la valeur en cache avec GET
 
-Envoyez une deuxième requête avec une nouvelle clé et un autre ISBN, mais
-la même catégorie :
+Envoyez une deuxième fois la même requête :
 
 ```http
-POST {{baseUrl}}/books
-Content-Type: application/json
-Idempotency-Key: cache-test-002
+GET {{baseUrl}}/books/{bookId}
 ```
 
-Résultat attendu : `201 Created`.
+Résultat attendu : `200 OK`.
 
 Aucune nouvelle ligne `Cache miss` ne doit apparaître pour la catégorie `1`.
 L'appel distant vers `category-service` est évité.
@@ -449,14 +435,14 @@ Résultat attendu : le cache `categories` est listé.
 
 1. Exécutez les cas 1 et 2 avec `category-service` actif.
 2. Arrêtez `category-service`.
-3. Envoyez un nouveau `POST /books` avec `categoryId: 1`.
+3. Envoyez un nouveau `GET /books/{bookId}` avec la même catégorie.
 
-Résultat attendu : `201 Created`. La catégorie est servie par le cache et
+Résultat attendu : `200 OK`. La catégorie est servie par le cache et
 aucun appel distant n'est nécessaire.
 
 ### Cas 5 : catégorie non présente dans le cache pendant une panne
 
-Avec `category-service` toujours arrêté, envoyez un `POST /books` avec une
+Avec `category-service` toujours arrêté, envoyez un `GET /books/{bookId}` avec une
 autre catégorie existante qui n'a pas encore été chargée, par exemple
 `categoryId: 2`.
 
@@ -465,22 +451,24 @@ n'est disponible dans le cache.
 
 ### Cas 6 : catégorie inexistante non mise en cache
 
-Avec `category-service` démarré, envoyez deux fois un `POST /books` avec
-`categoryId: 999`.
+Avec `category-service` démarré, consultez deux fois un livre dont la catégorie
+est inexistante (`999`).
 
 Résultat attendu pour chaque requête : `404 Not Found`.
 
 Deux lignes `Cache miss` doivent apparaître pour la catégorie `999`, car les
-erreurs ne sont pas mises en cache.
+erreurs ne sont pas mises en cache. Pour vérifier qu'une écriture ne lit pas le
+cache, arrêtez `category-service` et envoyez un `POST /books` avec une
+catégorie déjà chargée : la création doit échouer en `503`.
 
 ### Cas 7 : expiration de l'entrée
 
 1. Redémarrez `category-service`.
 2. Avec la configuration de démonstration `expireAfterWrite=30s`, attendez
    au moins 30 secondes.
-3. Envoyez un nouveau `POST /books` avec `categoryId: 1`.
+3. Envoyez un nouveau `GET /books/{bookId}` avec la catégorie `1`.
 
-Résultat attendu : `201 Created` et une nouvelle ligne :
+Résultat attendu : `200 OK` et une nouvelle ligne :
 
 ```text
 Cache miss : appel de category-service pour la catégorie 1

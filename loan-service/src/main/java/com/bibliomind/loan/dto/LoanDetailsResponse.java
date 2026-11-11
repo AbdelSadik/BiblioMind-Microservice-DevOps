@@ -1,5 +1,6 @@
 package com.bibliomind.loan.dto;
 
+import java.io.Serializable;
 import java.util.List;
 
 public record LoanDetailsResponse(
@@ -7,7 +8,7 @@ public record LoanDetailsResponse(
         List<BookInfo> books,
         boolean degraded,
         String message
-) {
+) implements Serializable {
     public LoanDetailsResponse {
         books = books == null ? List.of() : List.copyOf(books);
     }

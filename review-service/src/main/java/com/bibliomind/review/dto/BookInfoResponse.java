@@ -9,5 +9,5 @@ public record BookInfoResponse(
         String title,
         String author,
         Boolean archived
-) {
+) implements java.io.Serializable {
 }

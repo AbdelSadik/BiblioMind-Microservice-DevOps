@@ -135,17 +135,22 @@ Les endpoints de supervision disponibles dans la collection sont :
 
 ### Cache Caffeine
 
-`book-service` utilise le cache local `categories` pour les catégories
-récupérées auprès de `category-service`.
+`book-service` utilise le cache local `categories` uniquement pour les lectures
+qui enrichissent les réponses (`GET /books/{id}` et
+`GET /books/{id}/details`). Les opérations `POST /books` et `PUT /books/{id}`
+valident toujours la catégorie par un appel direct à `category-service`, sans
+utiliser Caffeine.
 
-1. Envoyer une requête avec une catégorie valide : c'est un **cache miss** et
-   `category-service` est appelé.
-2. Envoyer une nouvelle requête avec la même catégorie : c'est un **cache hit**.
+1. Envoyer `GET {{baseUrl}}/books/{bookId}` avec une catégorie valide : c'est un
+   **cache miss** et `category-service` est appelé.
+2. Envoyer à nouveau le même GET : c'est un **cache hit**.
 3. Vérifier `GET {{bookServiceUrl}}/actuator/caches`.
-4. Arrêter `category-service`, puis réutiliser la catégorie déjà chargée : la
-   valeur doit encore être servie par le cache.
-5. Utiliser une catégorie non chargée : la requête doit échouer si le service
-   distant est arrêté.
+4. Arrêter `category-service`, puis réutiliser la catégorie déjà chargée avec un
+   GET : la valeur doit encore être servie par le cache.
+5. Arrêter `category-service`, puis envoyer un `POST /books` avec une catégorie
+   déjà chargée : la création doit échouer, car l'écriture ne lit pas le cache.
+6. Utiliser une catégorie non chargée avec un GET : la requête doit échouer si
+   le service distant est arrêté.
 
 La configuration normale est `maximumSize=1000` et `expireAfterWrite=10m`.
 Les catégories inexistantes et les erreurs ne sont pas mises en cache.

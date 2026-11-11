@@ -1,6 +1,6 @@
 # Installation locale de BiblioMind
 
-Ce guide permet à chaque membre de lancer l'infrastructure (PostgreSQL, Vault, RabbitMQ et Mailpit) sur sa machine. Chacun a ses propres conteneurs et ses propres données.
+Ce guide permet à chaque membre de lancer l'infrastructure (PostgreSQL, Vault, RabbitMQ, Mailpit et Redis) sur sa machine. Chacun a ses propres conteneurs et ses propres données.
 
 ## 0. Cloner le dépôt de configuration (externe au projet)
 
@@ -34,7 +34,7 @@ Documents/programming/projets/
 
 
 
-## 1. Démarrer PostgreSQL, Vault, RabbitMQ et Mailpit
+## 1. Démarrer PostgreSQL, Vault, RabbitMQ, Mailpit et Redis
 
 ```bash
 cp .env.example .env        # laisser les mêmes champs, choisir un mot de passe
@@ -43,6 +43,8 @@ docker compose ps           # postgres et rabbitmq doivent être "healthy"
 ```
 
 PostgreSQL est exposé sur le port **5433** de la machine. Les 5 bases (`categorydb`, `bookdb`, `loandb`, `reviewdb`, `notificationdb`) sont créées automatiquement au premier démarrage.
+
+Redis est exposé sur le port **6379** et utilisé par `loan-service` et `review-service` pour le cache de leurs lectures GET. Vérifiez son état avec `docker compose ps redis` et `docker compose exec redis redis-cli ping` (résultat attendu : `PONG`). Les scénarios de cache et d'invalidation sont détaillés dans [redis-cache-test.md](./redis-cache-test.md).
 
 ### Vérifier RabbitMQ
 

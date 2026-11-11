@@ -4,10 +4,16 @@ import com.bibliomind.loan.client.BookServiceAdapter;
 import com.bibliomind.loan.dto.BookInfo;
 import com.bibliomind.loan.dto.LoanDetailsResponse;
 import com.bibliomind.loan.dto.LoanRequest;
+import com.bibliomind.loan.dto.LoanResponse;
 import com.bibliomind.loan.entity.Loan;
 import com.bibliomind.loan.entity.LoanStatus;
 import com.bibliomind.loan.repository.IdempotencyRepository;
 import com.bibliomind.loan.repository.LoanRepository;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.cache.annotation.AnnotationCacheOperationSource;
+import org.springframework.cache.interceptor.CacheInterceptor;
+import org.springframework.cache.interceptor.SimpleCacheResolver;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,17 +27,21 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.data.redis.serializer.JdkSerializationRedisSerializer;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -141,6 +151,68 @@ class LoanServiceImplTest {
         assertEquals(1, result.getTotalElements());
         assertEquals(12L, result.getContent().get(0).loan().userId());
         assertEquals("Dune", result.getContent().get(0).book().title());
+    }
+
+    @Test
+    void cachesGetByIdInvalidatesAfterCreateAndDoesNotCacheBorrowChecks() {
+        ConcurrentMapCacheManager cacheManager = new ConcurrentMapCacheManager("loans");
+        LoanServiceImpl cachedService = cachedService(cacheManager);
+        when(loanRepository.findById(42L)).thenReturn(Optional.of(loan(42L, 12L, 7L)));
+
+        LoanResponse first = cachedService.getById(42L);
+        LoanResponse second = cachedService.getById(42L);
+
+        assertEquals(first, second);
+        verify(loanRepository, times(1)).findById(42L);
+
+        when(idempotencyRepository.findByIdempotencyKey("cache-invalidation"))
+                .thenReturn(Optional.empty());
+        when(loanRepository.existsByUserIdAndItemsBookIdAndStatus(12L, 7L, LoanStatus.ONGOING))
+                .thenReturn(false);
+        when(loanRepository.countDistinctBooksByUserIdAndStatus(12L, LoanStatus.ONGOING))
+                .thenReturn(0L);
+        when(loanRepository.saveAndFlush(any(Loan.class))).thenAnswer(invocation -> {
+            Loan saved = invocation.getArgument(0);
+            saved.setId(43L);
+            return saved;
+        });
+        when(bookService.getBook(7L)).thenReturn(book(7L));
+
+        cachedService.create("cache-invalidation", new LoanRequest(12L, 7L, "user@example.com"));
+
+        assertNull(cacheManager.getCache("loans").get("id:42"));
+        when(loanRepository.existsByUserIdAndItemsBookId(12L, 7L)).thenReturn(true);
+        cachedService.hasBorrowed(12L, 7L);
+        cachedService.hasBorrowed(12L, 7L);
+        verify(loanRepository, times(2)).existsByUserIdAndItemsBookId(12L, 7L);
+    }
+
+    @Test
+    void cachedLoanPageCanBeSerializedForRedis() {
+        LoanDetailsResponse response = new LoanDetailsResponse(
+                new LoanResponse(42L, 12L, List.of(7L), LocalDate.now(),
+                        LocalDate.now().plusDays(14), null, LoanStatus.ONGOING),
+                List.of(book(7L)),
+                false,
+                null
+        );
+
+        byte[] serialized = new JdkSerializationRedisSerializer().serialize(
+                new PageImpl<>(List.of(response), PageRequest.of(0, 10), 1));
+
+        assertNotNull(serialized);
+    }
+
+    private LoanServiceImpl cachedService(ConcurrentMapCacheManager cacheManager) {
+        CacheInterceptor interceptor = new CacheInterceptor();
+        interceptor.setCacheOperationSource(new AnnotationCacheOperationSource());
+        interceptor.setCacheResolver(new SimpleCacheResolver(cacheManager));
+        interceptor.afterPropertiesSet();
+        interceptor.afterSingletonsInstantiated();
+        ProxyFactory proxyFactory = new ProxyFactory(loanService);
+        proxyFactory.setProxyTargetClass(true);
+        proxyFactory.addAdvice(interceptor);
+        return (LoanServiceImpl) proxyFactory.getProxy();
     }
 
     private Loan loan(Long id, Long userId, Long bookId) {

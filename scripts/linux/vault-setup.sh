@@ -27,6 +27,16 @@ for app in loan-service notification-service; do
     spring.rabbitmq.password="$RABBITMQ_PASSWORD"
 done
 
+
+# ==========================================
+# 3. Configuration Redis
+# ==========================================
+
+for app in loan-service review-service ; do
+  v kv patch secret/$app \
+    spring.data.redis.password="$REDIS_PASSWORD"
+done
+
 v policy write config-server - <<'EOF'
 path "secret/data/*" {
   capabilities = ["read"]

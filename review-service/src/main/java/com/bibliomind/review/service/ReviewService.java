@@ -21,6 +21,8 @@ import com.bibliomind.review.repository.ReviewRepository;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,6 +63,7 @@ public class ReviewService {
 
     // Pas de @Transactional ici : on ne garde pas une transaction ouverte pendant les appels distants.
     // L'écriture (avis + clé d'idempotence) se fait dans une transaction courte, après tous les contrôles.
+    @CacheEvict(cacheNames = "reviews", allEntries = true)
     public ReviewResponse create(String idempotencyKey, ReviewRequest request) {
         String requestHash = hash(request);
 
@@ -87,6 +90,7 @@ public class ReviewService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "reviews", key = "'id:' + #id")
     public ReviewResponse getById(Long id) {
         Review review = reviewRepository.findByIdAndVisibleTrue(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Avis introuvable avec l'id " + id));
@@ -94,6 +98,7 @@ public class ReviewService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = "reviews", allEntries = true)
     public void delete(Long id) {
         Review review = reviewRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Avis introuvable avec l'id " + id));
@@ -103,7 +108,20 @@ public class ReviewService {
         }
     }
 
+    @Transactional
+    @CacheEvict(cacheNames = "reviews", allEntries = true)
+    public ReviewResponse restore(Long id) {
+        Review review = reviewRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Avis introuvable avec l'id " + id));
+        if (!review.isVisible()) {
+            review.setVisible(true);
+            review = reviewRepository.save(review);
+        }
+        return toResponse(review);
+    }
+
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "reviews", key = "'book:' + #bookId")
     public List<ReviewResponse> getByBookId(Long bookId) {
         return reviewRepository.findByBookIdAndVisibleTrueOrderByDateDesc(bookId)
                 .stream()
@@ -112,6 +130,7 @@ public class ReviewService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "reviews", key = "'rating:' + #bookId")
     public RatingSummaryResponse getRatingSummary(Long bookId) {
         long count = reviewRepository.countByBookIdAndVisibleTrue(bookId);
         if (count == 0) {
@@ -125,6 +144,7 @@ public class ReviewService {
     // Résumé enrichi. Un livre introuvable reste une erreur 404.
     // Si book-service est injoignable ou son circuit ouvert : réponse dégradée signalée (degraded=true,
     // bloc livre vide) avec la note moyenne et le nombre d'avis, qui viennent de la base locale.
+    @Cacheable(cacheNames = "reviews", key = "'summary:' + #bookId")
     public ReviewSummaryResponse getEnrichedSummary(Long bookId) {
         BookInfoResponse book = null;
         boolean degraded = false;

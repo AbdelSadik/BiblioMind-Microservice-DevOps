@@ -9,13 +9,13 @@ Le dépôt contenant les fichiers de configuration centralisée est distinct du 
 Depuis le dossier parent de BiblioMind, exécutez :
 
 ```bash
-git clone https://github.com/AbdelSadik/config-biblio.git
+git clone https://elkadn@dev.azure.com/elkadn/BibiloMind/_git/config-repo
 ```
 
 Si vous souhaitez utiliser SSH et que votre clé SSH est configurée sur GitHub :
 
 ```bash
-git clone git@github.com:AbdelSadik/config-biblio.git
+git clone git@ssh.dev.azure.com:v3/elkadn/BibiloMind/config-repo
 ```
 
 Par exemple, votre organisation locale peut être la suivante :
@@ -105,7 +105,7 @@ Pour chaque application : **Run > Edit Configurations**, sélectionnez l'applica
 ### config-server
 
 ```
-CONFIG_GIT_USERNAME=AbdelSadik;CONFIG_GIT_TOKEN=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;CONFIG_SERVER_USER=bibliomind;CONFIG_SERVER_PASSWORD=bibliomind;VAULT_TOKEN=<VOTRE_ROOT_TOKEN_VAULT>
+CONFIG_GIT_USERNAME=adnaneelkihel63;CONFIG_GIT_TOKEN=52wDgtqU0cQOC4Yp7gZjLZSGtoIpsQHfsp2vr0y8Wadl1ECjnP5qJQQJ99CKACAAAAAAAAAAAAASAZDOGJ4B;CONFIG_SERVER_USER=bibliomind;CONFIG_SERVER_PASSWORD=bibliomind;VAULT_TOKEN=<VOTRE_ROOT_TOKEN_VAULT>
 ```
 
 | Variable | Valeur |

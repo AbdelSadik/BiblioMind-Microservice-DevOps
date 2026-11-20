@@ -43,6 +43,9 @@ cache ; `GET /loans/check` reste également hors cache pour préserver la valida
 Pour démarrer Redis et vérifier le cache et son invalidation, consultez le
 [guide de test Redis](docs/redis-cache-test.md).
 
+Pour tester le rate limiting et le load balancing de la Gateway, consultez le
+[guide de test de la Gateway](docs/gateway-tests.md).
+
 ### Résilience avec Resilience4j
 
 Cette illustration présente l'utilisation de Resilience4j entre les microservices, notamment le **Retry**, le **Circuit Breaker**, les états `CLOSED`, `OPEN` et `HALF_OPEN`, ainsi que la gestion des erreurs et des indisponibilités.

@@ -44,7 +44,7 @@ docker compose ps           # postgres et rabbitmq doivent être "healthy"
 
 PostgreSQL est exposé sur le port **5433** de la machine. Les 5 bases (`categorydb`, `bookdb`, `loandb`, `reviewdb`, `notificationdb`) sont créées automatiquement au premier démarrage.
 
-Redis est exposé sur le port **6379** et utilisé par `loan-service` et `review-service` pour le cache de leurs lectures GET. Vérifiez son état avec `docker compose ps redis` et `docker compose exec redis redis-cli ping` (résultat attendu : `PONG`). Les scénarios de cache et d'invalidation sont détaillés dans [redis-cache-test.md](./redis-cache-test.md).
+Redis est exposé sur le port **6379** et utilisé par `loan-service` et `review-service` pour le cache de leurs lectures GET, ainsi que par `api-gateway` pour limiter les requêtes. Le gateway doit recevoir `REDIS_PASSWORD` et, si Redis n'est pas accessible sur `localhost:6379`, `REDIS_HOST` et `REDIS_PORT`. Vérifiez l'état de Redis avec `docker compose ps redis` et `docker compose exec redis redis-cli ping` (résultat attendu : `PONG`). Les scénarios de cache et d'invalidation sont détaillés dans [redis-cache-test.md](./redis-cache-test.md).
 
 ### Vérifier RabbitMQ
 

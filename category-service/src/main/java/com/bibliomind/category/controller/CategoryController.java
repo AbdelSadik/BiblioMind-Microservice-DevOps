@@ -4,6 +4,7 @@ import com.bibliomind.category.dto.CategoryRequest;
 import com.bibliomind.category.dto.CategoryResponse;
 import com.bibliomind.category.service.CategoryService;
 import jakarta.validation.Valid;
+import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -17,26 +18,33 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
-
-
-
-
 @RequestMapping("/categories")
 public class CategoryController {
 
     private final CategoryService categoryService;
+    private final WebServerApplicationContext context;
 
-    public CategoryController(CategoryService categoryService) {
+    public CategoryController(
+            CategoryService categoryService,
+            WebServerApplicationContext context) {
         this.categoryService = categoryService;
+        this.context = context;
     }
-
-
 
     @GetMapping
     public ResponseEntity<List<CategoryResponse>> getAllCategories() {
         return ResponseEntity.ok(categoryService.findAll());
+    }
+
+    @GetMapping("/_lb")
+    public Map<String, String> loadBalancerProbe() {
+        return Map.of(
+                "service", "category-service",
+                "port", String.valueOf(context.getWebServer().getPort())
+        );
     }
 
     @GetMapping("/{id}")

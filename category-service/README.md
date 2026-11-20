@@ -17,6 +17,7 @@ Gestion des catégories de livres.
 
 | Méthode | URL | Description | Codes |
 |---|---|---|---|
+| GET | `/categories/_lb` | Diagnostic : identifie l'instance du service (test du load balancer) | 200 |
 | GET | `/categories` | Lister les catégories visibles (non archivées) | 200 |
 | GET | `/categories/{id}` | Consulter une catégorie, y compris archivée | 200, 404 |
 | POST | `/categories` | Créer une catégorie (header `Idempotency-Key` obligatoire) | 201, 400, 409 |

@@ -17,7 +17,7 @@ spring:
     config:
       server:
         git:
-          uri: https://elkadn@dev.azure.com/elkadn/BibiloMind/_git/config-repo
+          uri: https://github.com/AbdelSadik/config-biblio.git
           username: ${CONFIG_GIT_USERNAME}
           password: ${CONFIG_GIT_TOKEN}
           default-label: master

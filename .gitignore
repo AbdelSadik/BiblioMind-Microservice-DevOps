@@ -42,3 +42,8 @@ build/
 .vault
 .env
 
+
+kubeconfig
+.terraform/
+*.tfstate*
+ansible/kubeconfig

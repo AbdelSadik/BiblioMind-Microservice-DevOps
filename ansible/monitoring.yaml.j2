@@ -1,0 +1,122 @@
+{% raw %}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: bibliomind, namespace: monitoring}
+spec:
+  namespaceSelector: {matchNames: [bibliomind-dev, bibliomind-recette, bibliomind-prod]}
+  selector:
+    matchExpressions:
+      - {key: app, operator: NotIn, values: [config-server]}
+      - {key: tier, operator: In, values: [app]}
+  podMetricsEndpoints: [{port: http, path: /actuator/prometheus}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata: {name: bibliomind, namespace: monitoring}
+spec:
+  groups:
+    - name: bibliomind
+      rules:
+        - alert: ServiceIndisponible
+          expr: 'kube_deployment_status_replicas_available{namespace=~"bibliomind-.*"} == 0'
+          for: 2m
+          labels: {severity: critical}
+        - alert: LatenceElevee
+          expr: 'sum by (namespace, pod) (rate(http_server_requests_seconds_sum{uri!~"/actuator.*"}[2m])) / sum by (namespace, pod) (rate(http_server_requests_seconds_count{uri!~"/actuator.*"}[2m])) > 0.3'
+          for: 2m
+          labels: {severity: warning}
+        - alert: TauxErreurs5xx
+          expr: 'sum by (namespace, pod) (rate(http_server_requests_seconds_count{status=~"5.."}[2m])) > 0.1'
+          for: 2m
+          labels: {severity: warning}
+        - alert: PodRedemarre
+          expr: 'increase(kube_pod_container_status_restarts_total{namespace=~"bibliomind-.*"}[5m]) > 2'
+          for: 2m
+          labels: {severity: warning}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: dashboard-bibliomind, namespace: monitoring, labels: {grafana_dashboard: "1"}}
+data:
+  bibliomind.json: |
+    {"title": "BiblioMind", "uid": "bibliomind", "schemaVersion": 39, "panels": [{"id": 1, "type": "timeseries", "title": "CPU", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}, "targets": [{"refId": "A", "expr": "sum by (namespace) (rate(container_cpu_usage_seconds_total{namespace=~\"bibliomind-.*\"}[5m]))"}]}, {"id": 2, "type": "timeseries", "title": "Memoire", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}, "targets": [{"refId": "A", "expr": "sum by (namespace) (container_memory_working_set_bytes{namespace=~\"bibliomind-.*\",container!=\"\"})"}]}, {"id": 3, "type": "timeseries", "title": "Latence moyenne (s)", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8}, "targets": [{"refId": "A", "expr": "sum by (namespace) (rate(http_server_requests_seconds_sum[5m])) / sum by (namespace) (rate(http_server_requests_seconds_count[5m]))"}]}, {"id": 4, "type": "timeseries", "title": "Erreurs 5xx par seconde", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8}, "targets": [{"refId": "A", "expr": "sum by (namespace) (rate(http_server_requests_seconds_count{status=~\"5..\"}[5m]))"}]}, {"id": 5, "type": "timeseries", "title": "Disponibilite (%)", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16}, "targets": [{"refId": "A", "expr": "100 * avg by (namespace) (avg_over_time(up{namespace=~\"bibliomind-.*\"}[1d]))"}]}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: loki, namespace: monitoring}
+spec:
+  selector: {matchLabels: {app: loki}}
+  template:
+    metadata: {labels: {app: loki}}
+    spec:
+      containers:
+        - {name: loki, image: "grafana/loki:3.5.0", ports: [{containerPort: 3100}]}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: loki, namespace: monitoring}
+spec:
+  selector: {app: loki}
+  ports: [{port: 3100}]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: alloy, namespace: monitoring}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: alloy-logs}
+rules:
+  - {apiGroups: [""], resources: [pods, pods/log], verbs: [get, list, watch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: alloy-logs}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: alloy-logs}
+subjects: [{kind: ServiceAccount, name: alloy, namespace: monitoring}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: alloy, namespace: monitoring}
+data:
+  config.alloy: |
+    discovery.kubernetes "pods" {
+      role = "pod"
+    }
+    discovery.relabel "pods" {
+      targets = discovery.kubernetes.pods.targets
+      rule {
+        source_labels = ["__meta_kubernetes_namespace"]
+        target_label  = "namespace"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_label_app"]
+        target_label  = "app"
+      }
+    }
+    loki.source.kubernetes "pods" {
+      targets    = discovery.relabel.pods.output
+      forward_to = [loki.write.default.receiver]
+    }
+    loki.write "default" {
+      endpoint {
+        url = "http://loki:3100/loki/api/v1/push"
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: alloy, namespace: monitoring}
+spec:
+  selector: {matchLabels: {app: alloy}}
+  template:
+    metadata: {labels: {app: alloy}}
+    spec:
+      serviceAccountName: alloy
+      containers:
+        - name: alloy
+          image: grafana/alloy:v1.9.0
+          args: [run, /etc/alloy/config.alloy]
+          volumeMounts: [{name: config, mountPath: /etc/alloy}]
+      volumes: [{name: config, configMap: {name: alloy}}]
+{% endraw %}

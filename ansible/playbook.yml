@@ -1,0 +1,49 @@
+- hosts: all
+  become: true
+  environment: {KUBECONFIG: /etc/rancher/k3s/k3s.yaml}
+  vars:
+    envs: [dev, recette, prod]
+  tasks:
+    - name: Attendre SSH
+      wait_for_connection:
+    - name: Installer K3s
+      shell: curl -sfL https://get.k3s.io | sh -s - --tls-san {{ inventory_hostname }}
+      args: {creates: /usr/local/bin/k3s}
+    - name: Installer Helm
+      shell: curl -sSfL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+      args: {creates: /usr/local/bin/helm}
+    - name: Attendre Kubernetes
+      command: k3s kubectl wait --for=condition=Ready node --all --timeout=60s
+      register: node
+      until: node.rc == 0
+      retries: 10
+      changed_when: false
+    - name: Namespaces et secrets
+      shell: |
+        k3s kubectl create namespace bibliomind-{{ item }} --dry-run=client -o yaml | k3s kubectl apply -f -
+        k3s kubectl -n bibliomind-{{ item }} create secret generic app-secrets \
+          --from-literal=db-password="$DB" --from-literal=rabbit-password="$RB" \
+          --from-literal=config-password="$CF" --dry-run=client -o yaml | k3s kubectl apply -f -
+      environment:
+        DB: "{{ lookup('env','DB_PASSWORD') }}"
+        RB: "{{ lookup('env','RABBIT_PASSWORD') }}"
+        CF: "{{ lookup('env','CONFIG_PASSWORD') }}"
+      loop: "{{ envs }}"
+      no_log: true
+    - name: Copier les fichiers de monitoring
+      template: {src: "{{ item }}.j2", dest: "/root/{{ item }}", mode: "0600"}
+      loop: [values.yml, monitoring.yaml]
+    - name: Prometheus, Grafana et Alertmanager
+      shell: |
+        helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+        helm repo update
+        helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
+          -n monitoring --create-namespace -f /root/values.yml --wait --timeout 10m
+    - name: Loki, Alloy, alertes et tableau de bord
+      command: k3s kubectl apply -f /root/monitoring.yaml
+    - name: Recuperer le kubeconfig
+      fetch: {src: /etc/rancher/k3s/k3s.yaml, dest: "{{ playbook_dir }}/../kubeconfig", flat: true}
+    - name: Mettre l'IP publique dans le kubeconfig
+      become: false
+      delegate_to: localhost
+      replace: {path: "{{ playbook_dir }}/../kubeconfig", regexp: '127\.0\.0\.1', replace: "{{ inventory_hostname }}"}

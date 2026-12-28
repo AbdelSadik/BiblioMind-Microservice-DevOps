@@ -1,0 +1,2 @@
+namespace: bibliomind-dev
+resources: [../../base]

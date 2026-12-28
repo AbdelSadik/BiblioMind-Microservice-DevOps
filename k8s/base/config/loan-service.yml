@@ -1,0 +1,84 @@
+server:
+  port: 8083
+
+spring:
+  cache:
+    type: redis
+    redis:
+      time-to-live: 5m
+      key-prefix: "bibliomind:loan:"
+      cache-null-values: false
+  data:
+    redis:
+      host: redis
+      port: 6379
+  datasource:
+    url: jdbc:postgresql://postgres:5432/loandb
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    open-in-view: false
+
+  cloud:
+    openfeign:
+      httpclient:
+        hc5:
+          enabled: true
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 5000
+
+  rabbitmq:
+    host: rabbitmq
+    port: 5672
+
+loan:
+  duration-days: 14
+
+app:
+  messaging:
+    exchange: bibliomind.events
+
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      bookService:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        register-health-indicator: true
+        record-exceptions:
+          - com.bibliomind.loan.exception.ServiceUnavailableException
+        ignore-exceptions:
+          - com.bibliomind.loan.exception.ResourceNotFoundException
+          - com.bibliomind.loan.exception.BusinessRuleException
+  retry:
+    instances:
+      bookService:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - com.bibliomind.loan.exception.ServiceUnavailableException
+        ignore-exceptions:
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+          - com.bibliomind.loan.exception.ResourceNotFoundException
+          - com.bibliomind.loan.exception.BusinessRuleException
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,refresh,circuitbreakers,circuitbreakerevents,retries,retryevents,prometheus
+  health:
+    circuitbreakers:
+      enabled: true

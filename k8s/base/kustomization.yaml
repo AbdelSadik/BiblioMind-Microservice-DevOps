@@ -1,0 +1,14 @@
+resources: [apps.yaml, infra.yaml, network.yaml]
+configMapGenerator:
+- name: config-repo
+  files:
+  - config/api-gateway.yml
+  - config/application.yml
+  - config/book-service.yml
+  - config/category-service.yml
+  - config/eureka-server.yml
+  - config/loan-service.yml
+  - config/notification-service.yml
+  - config/review-service.yml
+- name: postgres-init
+  files: [config-init.sql]

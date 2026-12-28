@@ -1,0 +1,97 @@
+server:
+  port: 8085
+
+spring:
+  cache:
+    type: redis
+    redis:
+      time-to-live: 5m
+      key-prefix: "bibliomind:review:"
+      cache-null-values: false
+  data:
+    redis:
+      host: redis
+      port: 6379
+  datasource:
+    url: jdbc:postgresql://postgres:5432/reviewdb
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    open-in-view: false
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 3000
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      bookService:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        register-health-indicator: true
+        record-exceptions:
+          - com.bibliomind.review.exception.ServiceUnavailableException
+        ignore-exceptions:
+          - com.bibliomind.review.exception.ResourceNotFoundException
+          - com.bibliomind.review.exception.InvalidRequestException
+          - com.bibliomind.review.exception.BusinessRuleException
+      loanService:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        register-health-indicator: true
+        record-exceptions:
+          - com.bibliomind.review.exception.ServiceUnavailableException
+        ignore-exceptions:
+          - com.bibliomind.review.exception.ResourceNotFoundException
+          - com.bibliomind.review.exception.InvalidRequestException
+          - com.bibliomind.review.exception.BusinessRuleException
+  retry:
+    instances:
+      bookService:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - com.bibliomind.review.exception.ServiceUnavailableException
+        ignore-exceptions:
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+          - com.bibliomind.review.exception.ResourceNotFoundException
+          - com.bibliomind.review.exception.InvalidRequestException
+          - com.bibliomind.review.exception.BusinessRuleException
+      loanService:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - com.bibliomind.review.exception.ServiceUnavailableException
+        ignore-exceptions:
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+          - com.bibliomind.review.exception.ResourceNotFoundException
+          - com.bibliomind.review.exception.InvalidRequestException
+          - com.bibliomind.review.exception.BusinessRuleException
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,circuitbreakers,circuitbreakerevents,retries,retryevents,prometheus
+  health:
+    circuitbreakers:
+      enabled: true

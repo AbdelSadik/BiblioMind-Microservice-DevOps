@@ -1,0 +1,17 @@
+name: Rollback
+on:
+  workflow_dispatch:
+    inputs:
+      env: {type: choice, options: [dev, recette, prod], required: true}
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.env }}
+    steps:
+      - env: {KUBE: '${{ secrets.KUBE_CONFIG }}', NS: 'bibliomind-${{ inputs.env }}'}
+        run: |
+          echo "$KUBE" > kubeconfig && export KUBECONFIG=$PWD/kubeconfig
+          kubectl -n $NS rollout undo deploy -l tier=app
+          for d in $(kubectl -n $NS get deploy -l tier=app -o name); do
+            kubectl -n $NS rollout status $d --timeout=5m
+          done

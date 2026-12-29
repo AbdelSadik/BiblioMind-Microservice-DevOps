@@ -1,0 +1,8 @@
+# Anciens secrets revoques, encore presents dans l'historique
+31573c99890f88c66cb76d094ffa5b22c85d9138:book-service/src/main/resources/application.yml:generic-api-key:11
+39c2a6661f59309687ab8ee5b3377a4791a71806:docs/installation-locale.md:github-pat:68
+31573c99890f88c66cb76d094ffa5b22c85d9138:docker-compose.yml:generic-api-key:42
+31573c99890f88c66cb76d094ffa5b22c85d9138:docker-compose.yml:generic-api-key:44
+ecf2f9ab549f3c357a8b66a7779848d7789fadd0:book-service/src/main/resources/application.yml:generic-api-key:10
+ecf2f9ab549f3c357a8b66a7779848d7789fadd0:docker-compose.yml:generic-api-key:42
+ecf2f9ab549f3c357a8b66a7779848d7789fadd0:docker-compose.yml:generic-api-key:44

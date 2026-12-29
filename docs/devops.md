@@ -60,3 +60,8 @@ export SLACK_WEBHOOK=https://hooks.slack.com/services/...
 1. ServiceIndisponible : `kubectl -n bibliomind-recette scale deploy category-service --replicas=0`, attendre 3 min, remettre à 1.
 2. PodRedemarre : `kubectl -n bibliomind-recette set env deploy/book-service SPRING_DATASOURCE_PASSWORD=faux`, puis `kubectl -n bibliomind-recette rollout undo deploy/book-service`.
 3. TauxErreurs5xx : arrêter `postgres` (`scale --replicas=0`), appeler `/categories` en boucle, puis le redémarrer.
+
+
+
+
+- Qualité du code analysée par SonarCloud.

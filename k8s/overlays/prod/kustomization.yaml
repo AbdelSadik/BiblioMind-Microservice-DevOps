@@ -1,0 +1,2 @@
+namespace: bibliomind-prod
+resources: [../../base, hpa.yaml]

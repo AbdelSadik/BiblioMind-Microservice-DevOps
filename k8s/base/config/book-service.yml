@@ -1,0 +1,71 @@
+server:
+  port: 8081
+
+spring:
+  datasource:
+    url: jdbc:postgresql://postgres:5432/bookdb
+
+  cache:
+    type: caffeine
+    cache-names:
+      - categories
+    caffeine:
+      spec: maximumSize=1000,expireAfterWrite=10m
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    open-in-view: false
+
+  cloud:
+    openfeign:
+      client:
+        config:
+          category-service:
+            connect-timeout: 2000
+            read-timeout: 3000
+  
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,circuitbreakers,circuitbreakerevents,retries,retryevents,caches,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+
+  
+
+
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      categoryService:
+        register-health-indicator: true
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+
+  retry:
+    instances:
+      categoryService:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - com.bibliomind.bookservice.exception.CategoryServiceUnavailableException
+          - feign.RetryableException
+          - feign.FeignException$ServiceUnavailable
+        ignore-exceptions:
+          - com.bibliomind.bookservice.exception.CategoryNotFoundException
+          - feign.FeignException$NotFound
+          - feign.FeignException$BadRequest
+          - feign.FeignException$Conflict

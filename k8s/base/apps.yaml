@@ -1,0 +1,292 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: config-server, labels: {tier: app}}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector: {matchLabels: {app: config-server}}
+  template:
+    metadata: {labels: {app: config-server, tier: app}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+      - name: config-server
+        image: IMAGE_PREFIX-config-server:IMAGE_TAG
+        ports: [{name: http, containerPort: 8888}]
+        env:
+        - {name: CONFIG_SERVER_URL, value: "http://config-server:8888"}
+        - {name: CONFIG_SERVER_PASSWORD, valueFrom: {secretKeyRef: {name: app-secrets, key: config-password}}}
+        - {name: CONFIG_SERVER_USER, value: "config"}
+        - {name: SPRING_PROFILES_ACTIVE, value: "native"}
+        - {name: SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS, value: "file:/config-repo/"}
+        - {name: CONFIG_GIT_USERNAME, value: "unused"}
+        - {name: CONFIG_GIT_TOKEN, value: "unused"}
+        - {name: VAULT_TOKEN, value: "unused"}
+        resources: {requests: {cpu: 50m, memory: 250Mi}, limits: {memory: 512Mi}}
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        startupProbe: {tcpSocket: {port: http}, periodSeconds: 10, failureThreshold: 90}
+        livenessProbe: {tcpSocket: {port: http}, periodSeconds: 20, timeoutSeconds: 5}
+        readinessProbe: {tcpSocket: {port: http}, periodSeconds: 10, timeoutSeconds: 5}
+        volumeMounts: [{name: config, mountPath: /config-repo}]
+      volumes: [{name: config, configMap: {name: config-repo}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: config-server}
+spec:
+  selector: {app: config-server}
+  ports: [{port: 8888, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: eureka-server, labels: {tier: app}}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector: {matchLabels: {app: eureka-server}}
+  template:
+    metadata: {labels: {app: eureka-server, tier: app}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+      - name: eureka-server
+        image: IMAGE_PREFIX-eureka-server:IMAGE_TAG
+        ports: [{name: http, containerPort: 8761}]
+        env:
+        - {name: CONFIG_SERVER_URL, value: "http://config-server:8888"}
+        - {name: CONFIG_SERVER_PASSWORD, valueFrom: {secretKeyRef: {name: app-secrets, key: config-password}}}
+        - {name: CONFIG_SERVER_USER, value: "config"}
+        resources: {requests: {cpu: 50m, memory: 250Mi}, limits: {memory: 512Mi}}
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        startupProbe: {httpGet: {path: /actuator/health/liveness, port: http}, periodSeconds: 10, failureThreshold: 90}
+        livenessProbe: {httpGet: {path: /actuator/health/liveness, port: http}, periodSeconds: 20, timeoutSeconds: 5}
+        readinessProbe: {httpGet: {path: /actuator/health/readiness, port: http}, periodSeconds: 10, timeoutSeconds: 5}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: eureka-server}
+spec:
+  selector: {app: eureka-server}
+  ports: [{port: 8761, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: api-gateway, labels: {tier: app}}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector: {matchLabels: {app: api-gateway}}
+  template:
+    metadata: {labels: {app: api-gateway, tier: app}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+      - name: api-gateway
+        image: IMAGE_PREFIX-api-gateway:IMAGE_TAG
+        ports: [{name: http, containerPort: 8080}]
+        env:
+        - {name: CONFIG_SERVER_URL, value: "http://config-server:8888"}
+        - {name: CONFIG_SERVER_PASSWORD, valueFrom: {secretKeyRef: {name: app-secrets, key: config-password}}}
+        - {name: CONFIG_SERVER_USER, value: "config"}
+        resources: {requests: {cpu: 50m, memory: 250Mi}, limits: {memory: 512Mi}}
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        startupProbe: {httpGet: {path: /actuator/health/liveness, port: http}, periodSeconds: 10, failureThreshold: 90}
+        livenessProbe: {httpGet: {path: /actuator/health/liveness, port: http}, periodSeconds: 20, timeoutSeconds: 5}
+        readinessProbe: {httpGet: {path: /actuator/health/readiness, port: http}, periodSeconds: 10, timeoutSeconds: 5}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: api-gateway}
+spec:
+  selector: {app: api-gateway}
+  ports: [{port: 8080, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: book-service, labels: {tier: app}}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector: {matchLabels: {app: book-service}}
+  template:
+    metadata: {labels: {app: book-service, tier: app}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+      - name: book-service
+        image: IMAGE_PREFIX-book-service:IMAGE_TAG
+        ports: [{name: http, containerPort: 8081}]
+        env:
+        - {name: CONFIG_SERVER_URL, value: "http://config-server:8888"}
+        - {name: CONFIG_SERVER_PASSWORD, valueFrom: {secretKeyRef: {name: app-secrets, key: config-password}}}
+        - {name: CONFIG_SERVER_USER, value: "config"}
+        - {name: SPRING_DATASOURCE_USERNAME, value: "bibliomind"}
+        - {name: SPRING_DATASOURCE_PASSWORD, valueFrom: {secretKeyRef: {name: app-secrets, key: db-password}}}
+        resources: {requests: {cpu: 50m, memory: 250Mi}, limits: {memory: 512Mi}}
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        startupProbe: {httpGet: {path: /actuator/health/liveness, port: http}, periodSeconds: 10, failureThreshold: 90}
+        livenessProbe: {httpGet: {path: /actuator/health/liveness, port: http}, periodSeconds: 20, timeoutSeconds: 5}
+        readinessProbe: {httpGet: {path: /actuator/health/readiness, port: http}, periodSeconds: 10, timeoutSeconds: 5}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: book-service}
+spec:
+  selector: {app: book-service}
+  ports: [{port: 8081, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: loan-service, labels: {tier: app}}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector: {matchLabels: {app: loan-service}}
+  template:
+    metadata: {labels: {app: loan-service, tier: app}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+      - name: loan-service
+        image: IMAGE_PREFIX-loan-service:IMAGE_TAG
+        ports: [{name: http, containerPort: 8083}]
+        env:
+        - {name: CONFIG_SERVER_URL, value: "http://config-server:8888"}
+        - {name: CONFIG_SERVER_PASSWORD, valueFrom: {secretKeyRef: {name: app-secrets, key: config-password}}}
+        - {name: CONFIG_SERVER_USER, value: "config"}
+        - {name: SPRING_DATASOURCE_USERNAME, value: "bibliomind"}
+        - {name: SPRING_DATASOURCE_PASSWORD, valueFrom: {secretKeyRef: {name: app-secrets, key: db-password}}}
+        - {name: SPRING_RABBITMQ_USERNAME, value: "bibliomind"}
+        - {name: SPRING_RABBITMQ_PASSWORD, valueFrom: {secretKeyRef: {name: app-secrets, key: rabbit-password}}}
+        resources: {requests: {cpu: 50m, memory: 250Mi}, limits: {memory: 512Mi}}
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        startupProbe: {httpGet: {path: /actuator/health/liveness, port: http}, periodSeconds: 10, failureThreshold: 90}
+        livenessProbe: {httpGet: {path: /actuator/health/liveness, port: http}, periodSeconds: 20, timeoutSeconds: 5}
+        readinessProbe: {httpGet: {path: /actuator/health/readiness, port: http}, periodSeconds: 10, timeoutSeconds: 5}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: loan-service}
+spec:
+  selector: {app: loan-service}
+  ports: [{port: 8083, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: category-service, labels: {tier: app}}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector: {matchLabels: {app: category-service}}
+  template:
+    metadata: {labels: {app: category-service, tier: app}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+      - name: category-service
+        image: IMAGE_PREFIX-category-service:IMAGE_TAG
+        ports: [{name: http, containerPort: 8084}]
+        env:
+        - {name: CONFIG_SERVER_URL, value: "http://config-server:8888"}
+        - {name: CONFIG_SERVER_PASSWORD, valueFrom: {secretKeyRef: {name: app-secrets, key: config-password}}}
+        - {name: CONFIG_SERVER_USER, value: "config"}
+        - {name: SPRING_DATASOURCE_USERNAME, value: "bibliomind"}
+        - {name: SPRING_DATASOURCE_PASSWORD, valueFrom: {secretKeyRef: {name: app-secrets, key: db-password}}}
+        resources: {requests: {cpu: 50m, memory: 250Mi}, limits: {memory: 512Mi}}
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        startupProbe: {httpGet: {path: /actuator/health/liveness, port: http}, periodSeconds: 10, failureThreshold: 90}
+        livenessProbe: {httpGet: {path: /actuator/health/liveness, port: http}, periodSeconds: 20, timeoutSeconds: 5}
+        readinessProbe: {httpGet: {path: /actuator/health/readiness, port: http}, periodSeconds: 10, timeoutSeconds: 5}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: category-service}
+spec:
+  selector: {app: category-service}
+  ports: [{port: 8084, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: review-service, labels: {tier: app}}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector: {matchLabels: {app: review-service}}
+  template:
+    metadata: {labels: {app: review-service, tier: app}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+      - name: review-service
+        image: IMAGE_PREFIX-review-service:IMAGE_TAG
+        ports: [{name: http, containerPort: 8085}]
+        env:
+        - {name: CONFIG_SERVER_URL, value: "http://config-server:8888"}
+        - {name: CONFIG_SERVER_PASSWORD, valueFrom: {secretKeyRef: {name: app-secrets, key: config-password}}}
+        - {name: CONFIG_SERVER_USER, value: "config"}
+        - {name: SPRING_DATASOURCE_USERNAME, value: "bibliomind"}
+        - {name: SPRING_DATASOURCE_PASSWORD, valueFrom: {secretKeyRef: {name: app-secrets, key: db-password}}}
+        resources: {requests: {cpu: 50m, memory: 250Mi}, limits: {memory: 512Mi}}
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        startupProbe: {httpGet: {path: /actuator/health/liveness, port: http}, periodSeconds: 10, failureThreshold: 90}
+        livenessProbe: {httpGet: {path: /actuator/health/liveness, port: http}, periodSeconds: 20, timeoutSeconds: 5}
+        readinessProbe: {httpGet: {path: /actuator/health/readiness, port: http}, periodSeconds: 10, timeoutSeconds: 5}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: review-service}
+spec:
+  selector: {app: review-service}
+  ports: [{port: 8085, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: notification-service, labels: {tier: app}}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector: {matchLabels: {app: notification-service}}
+  template:
+    metadata: {labels: {app: notification-service, tier: app}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+      - name: notification-service
+        image: IMAGE_PREFIX-notification-service:IMAGE_TAG
+        ports: [{name: http, containerPort: 8088}]
+        env:
+        - {name: CONFIG_SERVER_URL, value: "http://config-server:8888"}
+        - {name: CONFIG_SERVER_PASSWORD, valueFrom: {secretKeyRef: {name: app-secrets, key: config-password}}}
+        - {name: CONFIG_SERVER_USER, value: "config"}
+        - {name: SPRING_DATASOURCE_USERNAME, value: "bibliomind"}
+        - {name: SPRING_DATASOURCE_PASSWORD, valueFrom: {secretKeyRef: {name: app-secrets, key: db-password}}}
+        - {name: SPRING_RABBITMQ_USERNAME, value: "bibliomind"}
+        - {name: SPRING_RABBITMQ_PASSWORD, valueFrom: {secretKeyRef: {name: app-secrets, key: rabbit-password}}}
+        resources: {requests: {cpu: 50m, memory: 250Mi}, limits: {memory: 512Mi}}
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        startupProbe: {httpGet: {path: /actuator/health/liveness, port: http}, periodSeconds: 10, failureThreshold: 90}
+        livenessProbe: {httpGet: {path: /actuator/health/liveness, port: http}, periodSeconds: 20, timeoutSeconds: 5}
+        readinessProbe: {httpGet: {path: /actuator/health/readiness, port: http}, periodSeconds: 10, timeoutSeconds: 5}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: notification-service}
+spec:
+  selector: {app: notification-service}
+  ports: [{port: 8088, targetPort: http}]

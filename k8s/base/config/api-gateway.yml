@@ -1,0 +1,42 @@
+server:
+  port: 8080
+
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: book-service
+              uri: lb://book-service
+              predicates:
+                - Path=/books/**
+
+            - id: loan-service
+              uri: lb://loan-service
+              predicates:
+                - Path=/loans/**
+
+            - id: category-service
+              uri: lb://category-service
+              predicates:
+                - Path=/categories/**
+
+            - id: review-service
+              uri: lb://review-service
+              predicates:
+                - Path=/reviews/**
+
+            - id: notification-service
+              uri: lb://notification-service
+              predicates:
+                - Path=/notifications/**
+
+management:
+  endpoint:
+    gateway:
+      access: read-only
+  endpoints:
+    web:
+      exposure:
+        include: gateway,health,info,prometheus

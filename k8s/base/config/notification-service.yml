@@ -1,0 +1,36 @@
+server:
+  port: 8088
+
+spring:
+  datasource:
+    url: jdbc:postgresql://postgres:5432/notificationdb
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    open-in-view: false
+  rabbitmq:
+    host: rabbitmq
+    port: 5672
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 2000ms
+          multiplier: 2
+          max-interval: 10000ms
+  mail:
+    host: mailpit
+    port: 1025
+
+app:
+  mail:
+    from: no-reply@bibliomind.local
+  messaging:
+    exchange: bibliomind.events
+    queue: notification.queue
+    dlx: bibliomind.dlx
+    dlq: notification.dlq
+    binding-key: loan.*

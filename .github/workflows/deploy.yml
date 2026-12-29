@@ -1,0 +1,24 @@
+name: Deploiement
+on:
+  workflow_call:
+    inputs:
+      env: {type: string, required: true}
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.env }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deployer
+        env:
+          KUBE: ${{ secrets.KUBE_CONFIG }}
+          ENV: ${{ inputs.env }}
+          IP: ${{ vars.PUBLIC_IP }}
+        run: |
+          echo "$KUBE" > kubeconfig && export KUBECONFIG=$PWD/kubeconfig
+          kubectl kustomize k8s/overlays/$ENV \
+            | sed "s#IMAGE_PREFIX#ghcr.io/${GITHUB_REPOSITORY,,}#; s#IMAGE_TAG#$GITHUB_SHA#; s#APP_HOST#$ENV.$IP.sslip.io#g" \
+            | kubectl apply -f -
+          for d in $(kubectl -n bibliomind-$ENV get deploy -o name); do
+            kubectl -n bibliomind-$ENV rollout status $d --timeout=15m
+          done

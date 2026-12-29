@@ -1,6 +1,6 @@
 # Installation locale de BiblioMind
 
-Ce guide permet à chaque membre de lancer l'infrastructure (PostgreSQL, Vault, RabbitMQ, Mailpit et Redis) sur sa machine. Chacun a ses propres conteneurs et ses propres données.
+Ce guide permet à chaque membre de lancer l'infrastructure (PostgreSQL, Vault, RabbitMQ et Mailpit) sur sa machine. Chacun a ses propres conteneurs et ses propres données.
 
 ## 0. Cloner le dépôt de configuration (externe au projet)
 
@@ -9,13 +9,13 @@ Le dépôt contenant les fichiers de configuration centralisée est distinct du 
 Depuis le dossier parent de BiblioMind, exécutez :
 
 ```bash
-git clone https://elkadn@dev.azure.com/elkadn/BibiloMind/_git/config-repo
+git clone https://github.com/AbdelSadik/config-biblio.git
 ```
 
 Si vous souhaitez utiliser SSH et que votre clé SSH est configurée sur GitHub :
 
 ```bash
-git clone git@ssh.dev.azure.com:v3/elkadn/BibiloMind/config-repo
+git clone git@github.com:AbdelSadik/config-biblio.git
 ```
 
 Par exemple, votre organisation locale peut être la suivante :
@@ -34,7 +34,7 @@ Documents/programming/projets/
 
 
 
-## 1. Démarrer PostgreSQL, Vault, RabbitMQ, Mailpit et Redis
+## 1. Démarrer PostgreSQL, Vault, RabbitMQ et Mailpit
 
 ```bash
 cp .env.example .env        # laisser les mêmes champs, choisir un mot de passe
@@ -43,8 +43,6 @@ docker compose ps           # postgres et rabbitmq doivent être "healthy"
 ```
 
 PostgreSQL est exposé sur le port **5433** de la machine. Les 5 bases (`categorydb`, `bookdb`, `loandb`, `reviewdb`, `notificationdb`) sont créées automatiquement au premier démarrage.
-
-Redis est exposé sur le port **6379** et utilisé par `loan-service` et `review-service` pour le cache de leurs lectures GET, ainsi que par `api-gateway` pour limiter les requêtes. Le gateway doit recevoir `REDIS_PASSWORD` et, si Redis n'est pas accessible sur `localhost:6379`, `REDIS_HOST` et `REDIS_PORT`. Vérifiez l'état de Redis avec `docker compose ps redis` et `docker compose exec redis redis-cli ping` (résultat attendu : `PONG`). Les scénarios de cache et d'invalidation sont détaillés dans [redis-cache-test.md](./redis-cache-test.md).
 
 ### Vérifier RabbitMQ
 
@@ -105,7 +103,7 @@ Pour chaque application : **Run > Edit Configurations**, sélectionnez l'applica
 ### config-server
 
 ```
-CONFIG_GIT_USERNAME=adnaneelkihel63;CONFIG_GIT_TOKEN=52wDgtqU0cQOC4Yp7gZjLZSGtoIpsQHfsp2vr0y8Wadl1ECjnP5qJQQJ99CKACAAAAAAAAAAAAASAZDOGJ4B;CONFIG_SERVER_USER=bibliomind;CONFIG_SERVER_PASSWORD=bibliomind;VAULT_TOKEN=<VOTRE_ROOT_TOKEN_VAULT>
+CONFIG_GIT_USERNAME=AbdelSadik;CONFIG_GIT_TOKEN=<VOTRE_TOKEN_GITHUB>;CONFIG_SERVER_USER=bibliomind;CONFIG_SERVER_PASSWORD=bibliomind;VAULT_TOKEN=<VOTRE_ROOT_TOKEN_VAULT>
 ```
 
 | Variable | Valeur |

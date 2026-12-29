@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: isolation}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: {name: gateway}
+spec:
+  tls: [{hosts: [APP_HOST]}]
+  rules:
+  - host: APP_HOST
+    http:
+      paths:
+      - {path: /, pathType: Prefix, backend: {service: {name: api-gateway, port: {number: 8080}}}}

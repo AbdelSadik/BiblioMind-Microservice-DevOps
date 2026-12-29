@@ -39,6 +39,8 @@ jobs:
     needs: [secrets, build]
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
+      max-parallel: 2
       matrix:
         service: [config-server, eureka-server, api-gateway, book-service, loan-service, category-service, review-service, notification-service]
     steps:
@@ -62,7 +64,8 @@ jobs:
         if: github.event_name == 'push'
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE"
+          for i in 1 2 3 4 5; do docker push "$IMAGE" && exit 0; sleep 30; done
+          exit 1
 
   dev:
     if: github.ref == 'refs/heads/develop' && github.event_name == 'push'
